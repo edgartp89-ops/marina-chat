@@ -295,6 +295,19 @@
             text-transform: uppercase;
             text-shadow: 0 3px 16px rgba(0,0,0,0.55);
         }
+        .btn-stop-alarm-floating {
+            display: none; position: fixed; left: 50%; transform: translateX(-50%);
+            bottom: calc(18px + env(safe-area-inset-bottom, 0px)); z-index: 10001;
+            width: min(94vw, 560px); min-height: 76px; padding: 18px 24px;
+            font-family: 'Space Grotesk', sans-serif; font-size: clamp(1.25rem, 5vw, 1.7rem);
+            font-weight: 900; letter-spacing: 1px; text-transform: uppercase;
+            color: #042116; background: linear-gradient(135deg, var(--neon-emerald), var(--neon-yellow));
+            border: 4px solid #ffffff; border-radius: 18px; cursor: pointer;
+            box-shadow: 0 0 42px rgba(16,232,152,.95), 0 18px 40px rgba(0,0,0,.55);
+            align-items: center; justify-content: center; text-align: center;
+            -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+        }
+        .btn-stop-alarm-floating.show { display: flex; }
         .btn-ack-urgent {
             padding: 15px 28px;
             font-family: 'Space Grotesk', sans-serif;
@@ -1397,6 +1410,8 @@
         </div>
     </div>
 
+    <button type="button" id="stopAlarmBtn" class="btn-stop-alarm-floating" onclick="stopAlarmNow()">🛑 PARAR ALARMA · ✓ OÍDO</button>
+
     <!-- MODAL DE IDENTIDAD -->
     <div id="staffModal" class="modal-backdrop" onclick="closeStaffModal()">
         <div class="modal-sheet" onclick="event.stopPropagation()">
@@ -2091,6 +2106,7 @@
         let ttsEnabled = localStorage.getItem('gm_tts_enabled') === 'true';
         let audioCtx = null;
         let sirenInterval = null;
+        const silencedUrgentIds = new Set();
         let activeUrgentMsgId = null;
         let realtimeChannel = null;
         let renderedMsgIds = new Set();
@@ -2971,12 +2987,22 @@
         }
 
         function startContinuousUrgentSiren() {
-            stopContinuousUrgentSiren();
+            if (sirenInterval) clearInterval(sirenInterval);
+            const b = document.getElementById('stopAlarmBtn'); if (b) b.classList.add('show');
             playUrgentSirenBurst();
             sirenInterval = setInterval(playUrgentSirenBurst, 550);
         }
         function stopContinuousUrgentSiren() {
             if (sirenInterval) { clearInterval(sirenInterval); sirenInterval = null; }
+            if (navigator.vibrate) navigator.vibrate(0);
+            try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) {}
+            const b = document.getElementById('stopAlarmBtn'); if (b) b.classList.remove('show');
+        }
+        function stopAlarmNow() {
+            // Parada inmediata, sin cerrar la app: sirena, vibración y voz fuera ya.
+            if (activeUrgentMsgId) silencedUrgentIds.add(String(activeUrgentMsgId));
+            stopContinuousUrgentSiren();
+            acknowledgeUrgentAlert();
         }
 
         function toggleAudioSystem() {
@@ -3020,6 +3046,7 @@
         }
 
         function showUrgentOverlay(msgObj) {
+            if (msgObj && silencedUrgentIds.has(String(msgObj.id))) return;
             activeUrgentMsgId = msgObj.id;
             const { dept, staff, cleanMsg } = parseSenderIdentity(msgObj.sender, msgObj.message);
             document.getElementById('urgentSenderTitle').textContent = `${staff.toUpperCase()} · ${dept}`;
@@ -3038,6 +3065,7 @@
         }
 
         async function acknowledgeUrgentAlert() {
+            if (activeUrgentMsgId) silencedUrgentIds.add(String(activeUrgentMsgId));
             stopContinuousUrgentSiren();
             stopBackgroundTabAlert();
             document.getElementById('urgentStrobeOverlay').classList.remove('active');
