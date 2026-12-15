@@ -250,7 +250,7 @@
         }
 
         .urgent-box-modal {
-            pointer-events: auto;
+            pointer-events: auto; cursor: pointer; touch-action: manipulation;
             max-width: 1180px;
             width: 100%;
             background: linear-gradient(135deg, #e11d48 0%, #881337 50%, #e11d48 100%);
@@ -316,18 +316,24 @@
             background:rgba(4,8,20,.78); backdrop-filter:blur(2px);
             flex-direction:column; align-items:center; justify-content:flex-end;
             padding:0 20px calc(120px + env(safe-area-inset-bottom,0px));
-            pointer-events:auto; touch-action:none; overscroll-behavior:none;
+            /* pointer-events:none: el guardián global (capture) es quien
+               bloquea los toques, así el Oído del mensaje prioritario
+               (debajo del overlay) sí recibe su toque sin desbloquear. */
+            pointer-events:none; touch-action:none; overscroll-behavior:none;
             -webkit-user-select:none; user-select:none;
             -webkit-tap-highlight-color:transparent; }
         .touch-lock-overlay.show { display:flex; }
         body.marina-touch-locked { overflow:hidden !important; overscroll-behavior:none; }
         body.marina-touch-locked .chat-stream-container { overflow:hidden !important; }
         body.urgent-alarm-active .urgent-strobe-overlay { z-index:10002; }
-        .touch-lock-badge { background:rgba(9,12,26,.92); border:2px solid var(--gold);
+        /* Con alarma sonando, el bloqueo se aclara: el aviso prioritario
+           y su Oído se ven y se pueden tocar sin desbloquear. */
+        body.urgent-alarm-active .touch-lock-overlay { background:rgba(4,8,20,.30); backdrop-filter:none; }
+        .touch-lock-badge { pointer-events:none; background:rgba(9,12,26,.92); border:2px solid var(--gold);
             color:var(--gold-light); border-radius:16px; padding:14px 20px;
             font-family:'Space Grotesk',sans-serif; font-weight:800; text-align:center;
             font-size:1rem; box-shadow:0 12px 34px rgba(0,0,0,.6); }
-        .touch-lock-unlock { margin-top:14px; position:relative; overflow:hidden;
+        .touch-lock-unlock { pointer-events:auto; margin-top:14px; position:relative; overflow:hidden;
             min-width:min(84vw,340px); min-height:64px; border-radius:16px;
             border:2px solid #fff; background:rgba(13,59,76,.95); color:#dff9ff;
             font-family:'Space Grotesk',sans-serif; font-size:1.02rem; font-weight:900;
@@ -1423,7 +1429,7 @@
 
     <!-- ALERTA ROJA EXTREMA NO-BLOQUEANTE -->
     <div id="urgentStrobeOverlay" class="urgent-strobe-overlay">
-        <div class="urgent-box-modal">
+        <div class="urgent-box-modal" title="Toca el aviso para apagar la alarma" onclick="acknowledgeUrgentAlert()">
             <div style="display:flex; flex-direction:column; align-items:flex-start; text-align:left; min-width:0; flex:1;">
                 <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
                     <span class="urgent-header-badge">🚨 ALERTA PRIORITARIA</span>
@@ -1431,7 +1437,7 @@
                 </div>
                 <div id="urgentGiantText" class="urgent-giant-message">MENSAJE URGENTE</div>
             </div>
-            <button type="button" class="btn-ack-urgent" onclick="acknowledgeUrgentAlert()">
+            <button type="button" class="btn-ack-urgent" onclick="event.stopPropagation(); acknowledgeUrgentAlert()">
                 ✓ OÍDO (APAGAR ALARMA)
             </button>
         </div>
@@ -1439,7 +1445,7 @@
 
 
     <div id="touchLockOverlay" class="touch-lock-overlay" aria-hidden="true">
-        <div class="touch-lock-badge">🔒 Pantalla bloqueada<br><small>Los toques no hacen nada · la alarma suena igual</small></div>
+        <div class="touch-lock-badge">🔒 Pantalla bloqueada<br><small>Toca el aviso o PARAR ALARMA para apagarla sin desbloquear</small></div>
         <button type="button" id="touchUnlockBtn" class="touch-lock-unlock">
             <div id="touchUnlockProgress" class="touch-lock-progress"></div>
             <span>🔓 Mantén pulsado 2 s para desbloquear</span>
@@ -3264,7 +3270,7 @@
 
             const quickReplyButtonsHtml = !isMine ? `
                 <div class="bubble-quick-replies">
-                    <button type="button" class="bqr-btn" onclick="confirmBubbleAcknowledge('${msgObj.id}', 'Oído')">✓ Oído</button>
+                    <button type="button" class="bqr-btn" ${msgObj.is_urgent ? 'data-urgent-oido="1"' : ''} onclick="confirmBubbleAcknowledge('${msgObj.id}', 'Oído')">✓ Oído</button>
                     <button type="button" class="bqr-btn" onclick="sendQuickBubbleReply('${msgObj.id}', '🔥 Saliendo ya')">🔥 Saliendo</button>
                     <button type="button" class="bqr-btn" onclick="sendQuickBubbleReply('${msgObj.id}', '⏳ En 3 min')">⏳ 3 min</button>
                 </div>
@@ -3700,12 +3706,14 @@
             overlay.addEventListener('contextmenu', e => e.preventDefault());
             overlay.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); }, true);
             // Cinturó i tirants: mentre està bloquejat, cap gest de scroll
-            // ni toc arriba al xat, vingui d'on vingui. Només passen el
-            // botó de desbloqueig (pressió llarga) i PARAR ALARMA.
+            // ni toc arriba al xat, vingui d'on vingui. Només passen:
+            // desbloqueig (pressió llarga), PARAR ALARMA, el banner urgent
+            // sencer (tocar l'avís l'apaga) i l'Oído del missatge
+            // prioritari. Així l'alarma es para sense desbloquejar.
             function marinaLockGuard(e) {
                 if (!marinaTouchLocked()) return;
                 const t = e.target;
-                if (t && t.closest && (t.closest('#touchUnlockBtn') || t.closest('#stopAlarmBtn'))) return;
+                if (t && t.closest && t.closest('#touchUnlockBtn, #stopAlarmBtn, #urgentStrobeOverlay .urgent-box-modal, .btn-ack-urgent, button[data-urgent-oido="1"]')) return;
                 e.preventDefault(); e.stopPropagation();
             }
             ['touchstart','touchmove','touchend','wheel','gesturestart','gesturechange'].forEach(ev =>
