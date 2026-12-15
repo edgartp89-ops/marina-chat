@@ -1,4 +1,4 @@
-// Marina Chat service worker v3 (scope /): solo push.
+// Marina Chat service worker v4 (scope /): solo push.
 // No intercepta fetch ni cachea; app separada de Bit-Towns (scope /).
 self.addEventListener('install', () => self.skipWaiting());
 // Fetch passthrough (sin caché): criterio clásico de instalabilidad.
@@ -19,7 +19,7 @@ self.addEventListener('push', (event) => {
     body: data.body || 'Aviso prioritario',
     icon: '/icon.svg',
     badge: '/icon.svg',
-    vibrate: [300, 120, 300, 120, 500],
+    vibrate: [400, 150, 400, 150, 400, 150, 800],
     requireInteraction: true,
     silent: false,
     timestamp: data.sentAt || Date.now(),
@@ -35,6 +35,7 @@ self.addEventListener('push', (event) => {
     try {
       const prev = await self.registration.getNotifications();
       for (const n of prev) {
+        if (n.tag === 'marina-terminal') continue; // notificación persistente del terminal fijo
         if ((n.tag && n.tag.startsWith('marina-priority')) || (n.data && n.data.marina)) n.close();
       }
     } catch (e) { /* si falla la limpieza, mostrar igualmente */ }

@@ -35,7 +35,7 @@ Deno.serve(async (req) => {
 
   // id único por envío: el SW lo usa como tag de notificación único para
   // que cada aviso alerte de nuevo en vez de actualizar el anterior.
-  const pushId = crypto.randomUUID();
+  const pushId = (typeof body.id === "string" && body.id) ? body.id : crypto.randomUUID();
   const payload = JSON.stringify({
     id: pushId,
     sentAt: Date.now(),
@@ -50,11 +50,25 @@ Deno.serve(async (req) => {
       // TTL 300 + urgency high: despierta el móvil bloqueado y aguanta
       // 5 min si está sin cobertura. Topic único: ningún aviso en cola
       // puede colapsar/reemplazar a otro en el push service.
-      await webpush.sendNotification(s.subscription, payload, {
-        TTL: 300,
-        urgency: "high",
-        topic: pushId.replace(/-/g, "").slice(0, 32),
-      });
+      // Reintentos ante errores transitorios (429/5xx/red): 3 intentos.
+      let lastErr: any = null;
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        try {
+          await webpush.sendNotification(s.subscription, payload, {
+            TTL: 300,
+            urgency: "high",
+            topic: pushId.replace(/-/g, "").slice(0, 32),
+          });
+          lastErr = null;
+          break;
+        } catch (e: any) {
+          lastErr = e;
+          const code = e && e.statusCode ? e.statusCode : 0;
+          if (code === 404 || code === 410 || code === 400 || code === 401 || code === 403) break;
+          if (attempt < 3) await new Promise((r) => setTimeout(r, attempt * 800));
+        }
+      }
+      if (lastErr) throw lastErr;
       sent++;
     } catch (e: any) {
       failed++;
