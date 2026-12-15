@@ -35,18 +35,20 @@ Deno.serve(async (req) => {
     body: String(body.body || "Aviso prioritario").slice(0, 180),
     url: "https://marina.bittowns.net/",
   });
-  let sent = 0, removed = 0;
+  let sent = 0, removed = 0, failed = 0; const errors: any[] = [];
   for (const s of subs || []) {
     if (!body.target_role && body.sender_role && s.role === body.sender_role) continue;
     try {
       await webpush.sendNotification(s.subscription, payload, { TTL: 300, urgency: "high" });
       sent++;
     } catch (e: any) {
+      failed++;
+      errors.push({ role: s.role, statusCode: e && e.statusCode ? e.statusCode : null, message: String(e && e.message ? e.message : e).slice(0, 160) });
       if (e && (e.statusCode === 404 || e.statusCode === 410)) {
         await db.from("marina_push_subscriptions").delete().eq("endpoint", s.endpoint);
         removed++;
       }
     }
   }
-  return Response.json({ sent, removed }, { headers: cors });
+  return Response.json({ sent, removed, failed, targeted: (subs || []).length, target_role: body.target_role || null, errors }, { headers: cors });
 });

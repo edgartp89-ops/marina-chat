@@ -2501,7 +2501,12 @@
             ensureAudioContext();
             currentRole = role;
             localStorage.setItem('gm_terminal_role', role);
-            if (localStorage.getItem('gm_push_enabled')) { localStorage.setItem('gm_push_enabled', role); if ('serviceWorker' in navigator) navigator.serviceWorker.ready.then(r => r.pushManager.getSubscription()).then(sub => { if (sub) db.from('marina_push_subscriptions').update({ role, updated_at: new Date().toISOString() }).eq('endpoint', sub.endpoint); }).catch(() => {}); }
+            // El rol push NO sigue automáticamente al terminal: si en el
+            // mismo móvil se activa Room Service y luego se cambia a Cocina
+            // para probar/enviar, reasignar la suscripción dejaba cero
+            // destinatarios Room Service. Solo cambia al tocar de nuevo
+            // «Activar avisos push» en el terminal deseado.
+            { const pushRole = localStorage.getItem('gm_push_enabled'); if (pushRole && ROLE_LABELS[pushRole]) marinaPushStatus(pushRole === role ? '✅ Avisos push activados (' + roleLabel(pushRole) + ') · tocar para renovar' : '🔔 Push fijado en ' + roleLabel(pushRole) + ' · tocar para cambiar a ' + roleLabel(role)); }
             currentStaffName = localStorage.getItem('gm_active_staff_' + currentRole) || staffRoster[currentRole][0];
 
             document.getElementById('roleBtnSala').className = 'dept-btn' + (role === 'SALA' ? ' active-sala' : '');
@@ -3466,7 +3471,28 @@
             }
         }
         async function sendMarinaPush(targetRole, title, body) {
-            try { await db.functions.invoke('marina-push', { body: { action: 'send', target_role: targetRole || null, sender_role: currentRole, title, body } }); } catch (e) {}
+            const targetLabel = targetRole ? roleLabel(targetRole) : 'todos';
+            await marinaPushStatus('📤 Enviando push a ' + targetLabel + '…');
+            try {
+                const { data, error } = await db.functions.invoke('marina-push', { body: { action: 'send', target_role: targetRole || null, sender_role: currentRole, title, body } });
+                if (error || !data || typeof data.sent !== 'number') {
+                    const detail = error ? ((error.context && error.context.status ? 'HTTP ' + error.context.status + ' · ' : '') + (error.message || error)) : 'respuesta sin sent/removed';
+                    console.error('Marina push send:', error, data);
+                    await marinaPushStatus('⚠️ Push a ' + targetLabel + ' falló: ' + detail);
+                    return;
+                }
+                const removed = Number(data.removed || 0);
+                const failed = Number(data.failed || 0);
+                const targeted = typeof data.targeted === 'number' ? ' de ' + data.targeted : '';
+                const msg = data.sent > 0
+                    ? '✅ Push a ' + targetLabel + ': ' + data.sent + targeted + ' dispositivo(s)' + (removed ? ' · ' + removed + ' caducado(s)' : '') + (failed ? ' · ' + failed + ' fallo(s)' : '')
+                    : '⚠️ Push a ' + targetLabel + ': 0 dispositivos' + targeted + (removed ? ' · ' + removed + ' caducado(s) eliminado(s)' : '') + (failed ? ' · ' + failed + ' fallo(s)' : ' · nadie tiene push activado en ese terminal');
+                await marinaPushStatus(msg);
+                console.info('Marina push send result:', data);
+            } catch (e) {
+                console.error('Marina push send:', e);
+                await marinaPushStatus('⚠️ Push a ' + targetLabel + ' falló: ' + (e && e.message ? e.message : e));
+            }
         }
         let marinaInstallPrompt = null;
         window.addEventListener('beforeinstallprompt', (e) => {
