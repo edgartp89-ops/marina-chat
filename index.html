@@ -313,12 +313,15 @@
            toques accidentales (bolsillo/manos), pero la alarma y el
            botón PARAR quedan por encima y funcionan siempre. */
         .touch-lock-overlay { display:none; position:fixed; inset:0; z-index:10000;
-            background:rgba(4,8,20,.55); backdrop-filter:blur(1.5px);
+            background:rgba(4,8,20,.78); backdrop-filter:blur(2px);
             flex-direction:column; align-items:center; justify-content:flex-end;
             padding:0 20px calc(120px + env(safe-area-inset-bottom,0px));
-            touch-action:none; -webkit-user-select:none; user-select:none;
+            pointer-events:auto; touch-action:none; overscroll-behavior:none;
+            -webkit-user-select:none; user-select:none;
             -webkit-tap-highlight-color:transparent; }
         .touch-lock-overlay.show { display:flex; }
+        body.marina-touch-locked { overflow:hidden !important; overscroll-behavior:none; }
+        body.marina-touch-locked .chat-stream-container { overflow:hidden !important; }
         body.urgent-alarm-active .urgent-strobe-overlay { z-index:10002; }
         .touch-lock-badge { background:rgba(9,12,26,.92); border:2px solid var(--gold);
             color:var(--gold-light); border-radius:16px; padding:14px 20px;
@@ -1691,7 +1694,7 @@
             <footer class="composer-dock">
                 <button type="button" id="installAppBtn" class="btn-push-enable" style="display:none;border-color:var(--gold);color:var(--gold-light)" onclick="installMarinaApp()">📲 Instalar Marina Chat como app</button>
                 <button type="button" id="pushEnableBtn" class="btn-push-enable" onclick="enableMarinaPush()">🔔 Activar avisos push en este móvil</button>
-                <button type="button" id="terminalModeBtn" class="btn-push-enable" style="border-color:var(--gold);color:var(--gold-light)" onclick="toggleMarinaTerminalMode()">🖥️ Modo terminal fijo: pantalla siempre encendida</button>
+                <button type="button" id="terminalModeBtn" class="btn-push-enable" style="border-color:var(--gold);color:var(--gold-light)" onclick="toggleMarinaTerminalMode()">🖥️ Modo terminal fijo: pantalla encendida y bloqueada a toques</button>
                 <button type="button" id="touchLockBtn" class="btn-push-enable" style="display:none;border-color:#fff;color:#fff" onclick="lockMarinaTouch()">🔒 Bloquear pantalla (sin toques accidentales)</button>
                 <button type="button" id="roomPriorityBtn" class="btn-room-priority" onclick="sendRoomServicePriority()">
                     🛎️ PRIORITARIO ROOM SERVICE · Platos en pase
@@ -3599,7 +3602,7 @@
             if (!b) return;
             b.textContent = marinaTerminalModeOn()
                 ? '🖥️ Terminal fijo ACTIVADO · pantalla encendida · tocar para apagar'
-                : '🖥️ Modo terminal fijo: pantalla siempre encendida';
+                : '🖥️ Modo terminal fijo: pantalla encendida y bloqueada a toques';
             const lb = document.getElementById('touchLockBtn');
             if (lb) lb.style.display = marinaTerminalModeOn() ? 'block' : 'none';
             if (!marinaTerminalModeOn()) unlockMarinaTouch();
@@ -3641,6 +3644,10 @@
                 if (marinaTerminalTimer) clearInterval(marinaTerminalTimer);
                 marinaTerminalTimer = setInterval(() => { renewMarinaPushSubscription(); }, 10 * 60 * 1000);
                 if (!('wakeLock' in navigator)) alert('Este navegador no soporta Wake Lock: deja la pantalla encendida en los ajustes del móvil (tiempo de espera: nunca) y la app abierta.');
+                // Terminal fijo = pantalla bloqueada a toques directamente,
+                // sin segundo botón: bolsillo/manos no mueven nada. Para
+                // usar el chat, mantener pulsado el desbloqueo 2 s.
+                setTimeout(lockMarinaTouch, 800);
             } else {
                 if (marinaTerminalTimer) { clearInterval(marinaTerminalTimer); marinaTerminalTimer = null; }
                 if (marinaWakeLock) { try { await marinaWakeLock.release(); } catch (e) {} marinaWakeLock = null; }
@@ -3653,14 +3660,20 @@
         // Desbloqueo solo manteniendo pulsado 2 s (un toque de bolsillo
         // no lo abre). La alarma (z 10002) y PARAR (z 10001) quedan
         // por encima del overlay (z 10000): suenan y se paran igual.
+        function marinaTouchLocked() {
+            const o = document.getElementById('touchLockOverlay');
+            return !!(o && o.classList.contains('show'));
+        }
         function lockMarinaTouch() {
             const o = document.getElementById('touchLockOverlay');
             if (o) { o.classList.add('show'); o.setAttribute('aria-hidden','false'); }
+            document.body.classList.add('marina-touch-locked');
             if (navigator.vibrate) navigator.vibrate(60);
         }
         function unlockMarinaTouch() {
             const o = document.getElementById('touchLockOverlay');
             if (o) { o.classList.remove('show'); o.setAttribute('aria-hidden','true'); }
+            document.body.classList.remove('marina-touch-locked');
             if (navigator.vibrate) navigator.vibrate([40,40,40]);
         }
         (function initTouchLock() {
@@ -3686,6 +3699,18 @@
             overlay.addEventListener('touchmove', e => e.preventDefault(), { passive:false });
             overlay.addEventListener('contextmenu', e => e.preventDefault());
             overlay.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); }, true);
+            // Cinturó i tirants: mentre està bloquejat, cap gest de scroll
+            // ni toc arriba al xat, vingui d'on vingui. Només passen el
+            // botó de desbloqueig (pressió llarga) i PARAR ALARMA.
+            function marinaLockGuard(e) {
+                if (!marinaTouchLocked()) return;
+                const t = e.target;
+                if (t && t.closest && (t.closest('#touchUnlockBtn') || t.closest('#stopAlarmBtn'))) return;
+                e.preventDefault(); e.stopPropagation();
+            }
+            ['touchstart','touchmove','touchend','wheel','gesturestart','gesturechange'].forEach(ev =>
+                document.addEventListener(ev, marinaLockGuard, { passive:false, capture:true }));
+            document.addEventListener('click', marinaLockGuard, true);
         })();
         document.addEventListener('visibilitychange', () => {
             if (document.visibilityState === 'visible' && marinaTerminalModeOn()) acquireMarinaWakeLock();
@@ -3695,6 +3720,7 @@
             if (marinaTerminalModeOn()) {
                 acquireMarinaWakeLock();
                 marinaTerminalNotification(true);
+                setTimeout(lockMarinaTouch, 800);
                 if (marinaTerminalTimer) clearInterval(marinaTerminalTimer);
                 marinaTerminalTimer = setInterval(() => { renewMarinaPushSubscription(); }, 10 * 60 * 1000);
             }
