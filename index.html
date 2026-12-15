@@ -308,6 +308,30 @@
             -webkit-tap-highlight-color: transparent; touch-action: manipulation;
         }
         .btn-stop-alarm-floating.show { display: flex; }
+
+        /* Bloqueo táctil del terminal fijo: la pantalla no responde a
+           toques accidentales (bolsillo/manos), pero la alarma y el
+           botón PARAR quedan por encima y funcionan siempre. */
+        .touch-lock-overlay { display:none; position:fixed; inset:0; z-index:10000;
+            background:rgba(4,8,20,.55); backdrop-filter:blur(1.5px);
+            flex-direction:column; align-items:center; justify-content:flex-end;
+            padding:0 20px calc(120px + env(safe-area-inset-bottom,0px));
+            touch-action:none; -webkit-user-select:none; user-select:none;
+            -webkit-tap-highlight-color:transparent; }
+        .touch-lock-overlay.show { display:flex; }
+        body.urgent-alarm-active .urgent-strobe-overlay { z-index:10002; }
+        .touch-lock-badge { background:rgba(9,12,26,.92); border:2px solid var(--gold);
+            color:var(--gold-light); border-radius:16px; padding:14px 20px;
+            font-family:'Space Grotesk',sans-serif; font-weight:800; text-align:center;
+            font-size:1rem; box-shadow:0 12px 34px rgba(0,0,0,.6); }
+        .touch-lock-unlock { margin-top:14px; position:relative; overflow:hidden;
+            min-width:min(84vw,340px); min-height:64px; border-radius:16px;
+            border:2px solid #fff; background:rgba(13,59,76,.95); color:#dff9ff;
+            font-family:'Space Grotesk',sans-serif; font-size:1.02rem; font-weight:900;
+            cursor:pointer; touch-action:none; -webkit-user-select:none; user-select:none; }
+        .touch-lock-progress { position:absolute; left:0; top:0; bottom:0; width:0%;
+            background:linear-gradient(90deg,var(--neon-emerald),var(--neon-yellow)); opacity:.85; }
+        .touch-lock-unlock span { position:relative; z-index:1; }
         .btn-ack-urgent {
             padding: 15px 28px;
             font-family: 'Space Grotesk', sans-serif;
@@ -1410,6 +1434,14 @@
         </div>
     </div>
 
+
+    <div id="touchLockOverlay" class="touch-lock-overlay" aria-hidden="true">
+        <div class="touch-lock-badge">🔒 Pantalla bloqueada<br><small>Los toques no hacen nada · la alarma suena igual</small></div>
+        <button type="button" id="touchUnlockBtn" class="touch-lock-unlock">
+            <div id="touchUnlockProgress" class="touch-lock-progress"></div>
+            <span>🔓 Mantén pulsado 2 s para desbloquear</span>
+        </button>
+    </div>
     <button type="button" id="stopAlarmBtn" class="btn-stop-alarm-floating" onclick="stopAlarmNow()">🛑 PARAR ALARMA · ✓ OÍDO</button>
 
     <!-- MODAL DE IDENTIDAD -->
@@ -1660,6 +1692,7 @@
                 <button type="button" id="installAppBtn" class="btn-push-enable" style="display:none;border-color:var(--gold);color:var(--gold-light)" onclick="installMarinaApp()">📲 Instalar Marina Chat como app</button>
                 <button type="button" id="pushEnableBtn" class="btn-push-enable" onclick="enableMarinaPush()">🔔 Activar avisos push en este móvil</button>
                 <button type="button" id="terminalModeBtn" class="btn-push-enable" style="border-color:var(--gold);color:var(--gold-light)" onclick="toggleMarinaTerminalMode()">🖥️ Modo terminal fijo: pantalla siempre encendida</button>
+                <button type="button" id="touchLockBtn" class="btn-push-enable" style="display:none;border-color:#fff;color:#fff" onclick="lockMarinaTouch()">🔒 Bloquear pantalla (sin toques accidentales)</button>
                 <button type="button" id="roomPriorityBtn" class="btn-room-priority" onclick="sendRoomServicePriority()">
                     🛎️ PRIORITARIO ROOM SERVICE · Platos en pase
                 </button>
@@ -3567,6 +3600,9 @@
             b.textContent = marinaTerminalModeOn()
                 ? '🖥️ Terminal fijo ACTIVADO · pantalla encendida · tocar para apagar'
                 : '🖥️ Modo terminal fijo: pantalla siempre encendida';
+            const lb = document.getElementById('touchLockBtn');
+            if (lb) lb.style.display = marinaTerminalModeOn() ? 'block' : 'none';
+            if (!marinaTerminalModeOn()) unlockMarinaTouch();
         }
         async function acquireMarinaWakeLock() {
             if (!marinaTerminalModeOn() || document.visibilityState !== 'visible') return;
@@ -3612,6 +3648,45 @@
             }
             marinaTerminalStatus();
         }
+
+        // ---- Bloqueo táctil: overlay que se traga todos los toques ----
+        // Desbloqueo solo manteniendo pulsado 2 s (un toque de bolsillo
+        // no lo abre). La alarma (z 10002) y PARAR (z 10001) quedan
+        // por encima del overlay (z 10000): suenan y se paran igual.
+        function lockMarinaTouch() {
+            const o = document.getElementById('touchLockOverlay');
+            if (o) { o.classList.add('show'); o.setAttribute('aria-hidden','false'); }
+            if (navigator.vibrate) navigator.vibrate(60);
+        }
+        function unlockMarinaTouch() {
+            const o = document.getElementById('touchLockOverlay');
+            if (o) { o.classList.remove('show'); o.setAttribute('aria-hidden','true'); }
+            if (navigator.vibrate) navigator.vibrate([40,40,40]);
+        }
+        (function initTouchLock() {
+            const btn = document.getElementById('touchUnlockBtn');
+            const bar = document.getElementById('touchUnlockProgress');
+            const overlay = document.getElementById('touchLockOverlay');
+            if (!btn || !overlay) return;
+            let raf = null, start = 0;
+            const HOLD = 2000;
+            function step(t) {
+                const pct = Math.min(100, (t - start) / HOLD * 100);
+                if (bar) bar.style.width = pct + '%';
+                if (pct >= 100) { cancel(); unlockMarinaTouch(); return; }
+                raf = requestAnimationFrame(step);
+            }
+            function begin(e) { e.preventDefault(); e.stopPropagation();
+                start = performance.now(); raf = requestAnimationFrame(step); }
+            function cancel() { if (raf) cancelAnimationFrame(raf); raf = null;
+                if (bar) bar.style.width = '0%'; }
+            btn.addEventListener('pointerdown', begin);
+            ['pointerup','pointercancel','pointerleave'].forEach(ev => btn.addEventListener(ev, cancel));
+            btn.addEventListener('contextmenu', e => e.preventDefault());
+            overlay.addEventListener('touchmove', e => e.preventDefault(), { passive:false });
+            overlay.addEventListener('contextmenu', e => e.preventDefault());
+            overlay.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); }, true);
+        })();
         document.addEventListener('visibilitychange', () => {
             if (document.visibilityState === 'visible' && marinaTerminalModeOn()) acquireMarinaWakeLock();
         });
