@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#070913"/>
+  <rect x="24" y="24" width="464" height="464" rx="80" fill="none" stroke="#e5c17b" stroke-width="10" opacity="0.55"/>
+  <!-- campana de servei (cloche) daurada -->
+  <circle cx="256" cy="150" r="26" fill="#e5c17b"/>
+  <path d="M116 330a140 140 0 0 1 280 0z" fill="#e5c17b"/>
+  <path d="M116 330a140 140 0 0 1 280 0z" fill="url(#g)"/>
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f8e7c1"/>
+      <stop offset="1" stop-color="#b98a3e"/>
+    </linearGradient>
+  </defs>
+  <rect x="84" y="344" width="344" height="26" rx="13" fill="#00e5ff"/>
+  <rect x="196" y="392" width="120" height="18" rx="9" fill="#e5c17b" opacity="0.8"/>
+</svg>

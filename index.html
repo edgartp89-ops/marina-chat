@@ -1,0 +1,3541 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Marina Chat • Bit-Chat-Bar</title>
+    <link rel="icon" type="image/svg+xml" href="icon.svg">
+    <meta name="application-name" content="Marina Chat">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="theme-color" content="#070913">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Marina Chat">
+    <link rel="apple-touch-icon" href="icon.svg">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <style>
+        :root {
+            --bg-deep: #070913;
+            --bg-mid: #0d1226;
+            --panel-glass: rgba(13, 18, 36, 0.78);
+            --card-glass: rgba(20, 27, 52, 0.84);
+            --input-bg: rgba(8, 11, 24, 0.90);
+
+            --gold: #e5c17b;
+            --gold-light: #f8e7c1;
+            --gold-soft: rgba(229, 193, 123, 0.14);
+
+            --neon-cyan: #00e5ff;
+            --neon-cyan-soft: rgba(0, 229, 255, 0.12);
+            --neon-orange: #ff7b29;
+            --neon-orange-soft: rgba(255, 123, 41, 0.14);
+            --neon-emerald: #10e898;
+            --neon-crimson: #ff2a5f;
+            --neon-yellow: #ffd644;
+
+            --border-subtle: rgba(255, 255, 255, 0.08);
+            --border-soft: rgba(255, 255, 255, 0.14);
+            --border-gold: rgba(229, 193, 123, 0.32);
+
+            --text-main: #f5f7fc;
+            --text-soft: #c4cce0;
+            --text-muted: #7a85a3;
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-deep);
+            background-image:
+                radial-gradient(ellipse 55% 45% at 10% 0%, rgba(0, 229, 255, 0.14) 0%, transparent 65%),
+                radial-gradient(ellipse 50% 45% at 92% 100%, rgba(229, 193, 123, 0.13) 0%, transparent 65%),
+                radial-gradient(ellipse 40% 40% at 60% 30%, rgba(255, 123, 41, 0.07) 0%, transparent 70%),
+                linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+            background-size: 100% 100%, 100% 100%, 100% 100%, 44px 44px, 44px 44px;
+            color: var(--text-main);
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+            font-size: 13.5px;
+            height: 100dvh;
+            width: 100vw;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* =================================================================
+           CAPA AMBIENTAL DE TEMPORADA (VISIBLE POR ENCIMA SIN BLOQUEAR CLICS)
+           ================================================================= */
+        #seasonalLayer {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 50;
+            overflow: hidden;
+        }
+        body.urgent-alarm-active #seasonalLayer,
+        body.urgent-alarm-active #seasonalGarland,
+        body.urgent-alarm-active #seasonalCornerArt {
+            display: none !important;
+        }
+        .seasonal-particle {
+            position: absolute;
+            top: -40px;
+            user-select: none;
+            will-change: transform, opacity;
+            animation-name: seasonalFall;
+            animation-timing-function: linear;
+            animation-iteration-count: infinite;
+            filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.55));
+        }
+        @keyframes seasonalFall {
+            0% {
+                transform: translate3d(0, -8vh, 0) rotate(0deg);
+                opacity: 0;
+            }
+            10% {
+                opacity: var(--p-opacity, 0.72);
+            }
+            88% {
+                opacity: var(--p-opacity, 0.72);
+            }
+            100% {
+                transform: translate3d(var(--p-drift, 35px), 112vh, 0) rotate(var(--p-rot, 200deg));
+                opacity: 0;
+            }
+        }
+
+        /* Guirnalda de luces LED en el borde superior de la cabecera */
+        .seasonal-garland {
+            position: absolute;
+            top: 0;
+            left: 16px;
+            right: 16px;
+            height: 10px;
+            display: none;
+            justify-content: space-between;
+            align-items: center;
+            pointer-events: none;
+            z-index: 60;
+        }
+        .seasonal-garland.visible {
+            display: flex;
+        }
+        .garland-bulb {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            animation: bulbTwinkle 2.2s infinite ease-in-out;
+        }
+        @keyframes bulbTwinkle {
+            0%, 100% { opacity: 0.45; transform: scale(0.85); }
+            50% { opacity: 1; transform: scale(1.25); }
+        }
+
+        /* Ilustración neón de temporada en la esquina del chat */
+        .seasonal-corner-art {
+            position: absolute;
+            right: 18px;
+            bottom: 78px;
+            width: 135px;
+            height: 135px;
+            pointer-events: none;
+            z-index: 2;
+            opacity: 0.42;
+            transition: opacity 0.3s ease;
+            filter: drop-shadow(0 0 14px rgba(0, 229, 255, 0.25));
+        }
+
+        .seasonal-title-badge {
+            display: none;
+            align-items: center;
+            gap: 4px;
+            font-size: 0.92rem;
+            padding: 2px 9px;
+            border-radius: 99px;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            margin-left: 7px;
+            vertical-align: middle;
+        }
+        .seasonal-title-badge.visible {
+            display: inline-flex;
+        }
+
+        @keyframes borderFlow {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        @keyframes extremeFullScreenStrobe {
+            0%, 100% {
+                background-color: rgba(255, 0, 40, 0.72);
+                box-shadow: inset 0 0 260px #ff0022, inset 0 0 90px #ff0055;
+                border-color: #ffffff;
+            }
+            50% {
+                background-color: rgba(255, 214, 68, 0.25);
+                box-shadow: inset 0 0 180px #ff0022, inset 0 0 60px #ffd644;
+                border-color: #ff2a5f;
+            }
+        }
+        @keyframes urgentBannerPulse {
+            0%, 100% { transform: scale(1); box-shadow: 0 15px 70px rgba(255, 0, 50, 0.9), 0 0 30px rgba(255,255,255,0.8); }
+            50% { transform: scale(1.012); box-shadow: 0 20px 90px rgba(255, 214, 68, 0.9), 0 0 50px #ffd644; }
+        }
+        @keyframes urgentGlow {
+            0%, 100% { border-color: rgba(255, 42, 95, 0.85); box-shadow: 0 4px 20px rgba(255, 42, 95, 0.3); }
+            50% { border-color: var(--gold); box-shadow: 0 4px 24px rgba(229, 193, 123, 0.35); }
+        }
+
+        .cyber-frame {
+            position: relative;
+            z-index: 5;
+            background: var(--panel-glass);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-radius: 16px;
+            border: 1px solid var(--border-subtle);
+            box-shadow: 0 16px 45px rgba(2, 4, 14, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+        }
+        .cyber-frame::before {
+            content: '';
+            position: absolute;
+            inset: -1px;
+            border-radius: 17px;
+            padding: 1px;
+            background: linear-gradient(125deg, rgba(0, 229, 255, 0.52), rgba(229, 193, 123, 0.42), rgba(255, 123, 41, 0.38), rgba(0, 229, 255, 0.52));
+            background-size: 300% 300%;
+            animation: borderFlow 10s ease infinite;
+            -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+            -webkit-mask-composite: xor;
+            mask-composite: exclude;
+            pointer-events: none;
+            opacity: 0.62;
+        }
+
+        /* =================================================================
+           ALERTA ROJA EXTREMA NO-BLOQUEANTE
+           ================================================================= */
+        .urgent-strobe-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            pointer-events: none;
+            border: 14px solid #ff0033;
+            animation: extremeFullScreenStrobe 0.38s infinite ease-in-out;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            padding: 18px 20px;
+        }
+        .urgent-strobe-overlay.active { display: flex; }
+
+        body.urgent-alarm-active .gm-topbar,
+        body.urgent-alarm-active .panel-chat-center,
+        body.urgent-alarm-active .panel-board {
+            background-color: rgba(175, 0, 35, 0.6) !important;
+        }
+
+        .urgent-box-modal {
+            pointer-events: auto;
+            max-width: 1180px;
+            width: 100%;
+            background: linear-gradient(135deg, #e11d48 0%, #881337 50%, #e11d48 100%);
+            border: 3px solid #ffffff;
+            border-radius: 18px;
+            padding: 18px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 18px;
+            flex-wrap: wrap;
+            animation: urgentBannerPulse 0.42s infinite ease-in-out;
+        }
+        .urgent-header-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: var(--neon-yellow);
+            color: #090c1a;
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 0.78rem;
+            font-weight: 800;
+            padding: 5px 14px;
+            border-radius: 99px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .urgent-sender-label {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 0.92rem;
+            font-weight: 700;
+            color: #fef08a;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+        }
+        .urgent-giant-message {
+            font-size: clamp(1.35rem, 3.2vw, 2.15rem);
+            font-weight: 800;
+            color: #ffffff;
+            line-height: 1.15;
+            margin: 6px 0 0 0;
+            text-transform: uppercase;
+            text-shadow: 0 3px 16px rgba(0,0,0,0.55);
+        }
+        .btn-ack-urgent {
+            padding: 15px 28px;
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 0.98rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            color: #042116;
+            background: linear-gradient(135deg, var(--neon-emerald), var(--neon-yellow));
+            border: 2px solid #ffffff;
+            border-radius: 12px;
+            cursor: pointer;
+            box-shadow: 0 0 28px rgba(16, 232, 152, 0.85);
+            white-space: nowrap;
+        }
+
+        /* =================================================================
+           CABECERA CYBER-LUJO
+           ================================================================= */
+        .gm-topbar {
+            margin: 10px 12px 0 12px;
+            padding: 11px 18px 9px 18px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-shrink: 0;
+            z-index: 40;
+            overflow: hidden;
+        }
+
+        .gm-brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-width: 0;
+        }
+        .gm-crest {
+            width: 42px;
+            height: 42px;
+            border-radius: 12px;
+            background: linear-gradient(145deg, rgba(0, 229, 255, 0.16), rgba(13, 18, 36, 0.95));
+            border: 1.5px solid var(--neon-cyan);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            flex-shrink: 0;
+            box-shadow: 0 4px 16px rgba(0, 229, 255, 0.2);
+            padding: 2px;
+        }
+        .conn-dot {
+            position: absolute;
+            bottom: -3px;
+            right: -3px;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--neon-emerald);
+            border: 2px solid var(--bg-deep);
+            box-shadow: 0 0 8px var(--neon-emerald);
+        }
+        .conn-dot.offline { background: var(--neon-crimson); box-shadow: 0 0 8px var(--neon-crimson); }
+
+        .gm-brand-text {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+        .gm-hotel-sub {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.58rem;
+            font-weight: 700;
+            color: var(--gold);
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+        .gm-title-row {
+            display: flex;
+            align-items: center;
+        }
+        .gm-main-title {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 1.28rem;
+            font-weight: 700;
+            margin: 0;
+            letter-spacing: 0.5px;
+            white-space: nowrap;
+            background: linear-gradient(95deg, #ffffff 0%, var(--gold-light) 55%, var(--neon-cyan) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .identity-bar {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .dept-switcher {
+            display: flex;
+            background: rgba(7, 9, 19, 0.8);
+            border: 1px solid var(--border-soft);
+            border-radius: 12px;
+            padding: 3px;
+            gap: 3px;
+        }
+        .dept-btn {
+            border: 1px solid transparent;
+            background: transparent;
+            color: var(--text-muted);
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 0.76rem;
+            font-weight: 700;
+            padding: 5px 13px 5px 7px;
+            border-radius: 9px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            transition: all 0.2s ease;
+            white-space: nowrap;
+        }
+        .dept-btn:hover { color: #fff; }
+        .dept-btn.active-sala {
+            background: linear-gradient(135deg, rgba(0, 229, 255, 0.18), rgba(16, 232, 152, 0.10));
+            color: var(--neon-cyan);
+            border-color: rgba(0, 229, 255, 0.5);
+            box-shadow: 0 2px 14px rgba(0, 229, 255, 0.18);
+        }
+        .dept-btn.active-room {
+            background: linear-gradient(135deg, rgba(229, 193, 123, 0.28), rgba(255, 214, 68, 0.12));
+            color: var(--gold-light);
+            border-color: rgba(229, 193, 123, 0.65);
+            box-shadow: 0 2px 14px rgba(229, 193, 123, 0.25);
+        }
+        .dept-btn.active-cocina {
+            background: linear-gradient(135deg, rgba(255, 123, 41, 0.22), rgba(255, 42, 95, 0.12));
+            color: var(--neon-orange);
+            border-color: rgba(255, 123, 41, 0.55);
+            box-shadow: 0 2px 14px rgba(255, 123, 41, 0.2);
+        }
+        .dept-mini-svg {
+            width: 24px;
+            height: 24px;
+            border-radius: 7px;
+            background: rgba(0,0,0,0.35);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        .staff-selector-pill {
+            background: rgba(229, 193, 123, 0.10);
+            border: 1px solid var(--border-gold);
+            color: var(--gold-light);
+            padding: 4px 13px 4px 5px;
+            border-radius: 99px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            white-space: nowrap;
+            transition: all 0.18s;
+        }
+        .staff-selector-pill:hover {
+            background: rgba(229, 193, 123, 0.20);
+            border-color: var(--gold);
+        }
+        .staff-avatar-mini {
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--gold-light), var(--gold));
+            color: #090c1a;
+            font-weight: 800;
+            font-size: 0.72rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .gm-top-right {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .icon-btn {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--border-subtle);
+            color: var(--text-soft);
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-size: 0.73rem;
+            font-weight: 600;
+            padding: 7px 11px;
+            border-radius: 10px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            white-space: nowrap;
+            transition: all 0.18s ease;
+        }
+        .icon-btn:hover {
+            background: rgba(0, 229, 255, 0.12);
+            border-color: rgba(0, 229, 255, 0.45);
+            color: #fff;
+        }
+        .icon-btn.on {
+            border-color: rgba(16, 232, 152, 0.45);
+            color: var(--neon-emerald);
+            background: rgba(16, 232, 152, 0.10);
+        }
+        .icon-btn.pip-btn {
+            border-color: rgba(255, 42, 95, 0.38);
+            color: #fda4af;
+            background: rgba(255, 42, 95, 0.10);
+        }
+        .icon-btn.pip-btn:hover {
+            background: var(--neon-crimson);
+            border-color: var(--neon-crimson);
+            color: #fff;
+        }
+        .live-clock {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: var(--gold-light);
+            padding: 7px 12px;
+            background: rgba(7, 9, 19, 0.8);
+            border: 1px solid var(--border-gold);
+            border-radius: 10px;
+            letter-spacing: 0.6px;
+        }
+
+        /* =================================================================
+           NAVEGACIÓN MÓVIL
+           ================================================================= */
+        .mobile-view-tabs {
+            display: none;
+            position: relative;
+            z-index: 10;
+            margin: 8px 10px 0 10px;
+            background: rgba(13, 18, 36, 0.88);
+            border: 1px solid var(--border-soft);
+            border-radius: 12px;
+            padding: 4px;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+        .m-tab {
+            flex: 1;
+            background: transparent;
+            border: 1px solid transparent;
+            color: var(--text-muted);
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 0.76rem;
+            font-weight: 700;
+            padding: 8px 10px;
+            border-radius: 9px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+        .m-tab.active {
+            background: rgba(0, 229, 255, 0.15);
+            border-color: rgba(0, 229, 255, 0.45);
+            color: #fff;
+        }
+        .m-badge {
+            background: var(--neon-crimson);
+            color: #fff;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.64rem;
+            font-weight: 800;
+            padding: 1px 6px;
+            border-radius: 99px;
+        }
+
+        /* =================================================================
+           WORKSPACE FULL-WIDTH (2 COLUMNAS)
+           ================================================================= */
+        .gm-workspace {
+            flex: 1;
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 425px;
+            gap: 12px;
+            padding: 12px;
+            overflow: hidden;
+            position: relative;
+            z-index: 5;
+        }
+
+        /* -----------------------------------------------------------------
+           COLUMNA IZQUIERDA: CHAT CON TEXTURA GASTRONÓMICA BIT-TOWNS
+           ----------------------------------------------------------------- */
+        .panel-chat-center {
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .chat-subfilter-bar {
+            padding: 10px 18px;
+            border-bottom: 1px solid var(--border-subtle);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            background: rgba(11, 15, 31, 0.65);
+            flex-shrink: 0;
+            z-index: 4;
+        }
+        .filter-group {
+            display: flex;
+            gap: 6px;
+            overflow-x: auto;
+        }
+        .flt-btn {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border-subtle);
+            color: var(--text-muted);
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-size: 0.72rem;
+            font-weight: 600;
+            padding: 5px 13px;
+            border-radius: 99px;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: all 0.15s;
+        }
+        .flt-btn:hover { color: #fff; border-color: var(--border-soft); }
+        .flt-btn.active {
+            background: rgba(0, 229, 255, 0.14);
+            border-color: rgba(0, 229, 255, 0.48);
+            color: var(--neon-cyan);
+            font-weight: 700;
+        }
+
+        .conn-pill {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.64rem;
+            font-weight: 700;
+            color: var(--neon-emerald);
+            background: rgba(16, 232, 152, 0.08);
+            border: 1px solid rgba(16, 232, 152, 0.3);
+            padding: 4px 11px;
+            border-radius: 99px;
+        }
+
+        /* FONDO DEL CHAT CON TEXTURA NÍTIDA DE RESTAURANTE (BANDEJAS, SARTENES, COPAS, CHEF) */
+        .chat-stream-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 18px 20px;
+            display: flex;
+            flex-direction: column;
+            scroll-behavior: smooth;
+            position: relative;
+            z-index: 3;
+            background-color: rgba(9, 13, 28, 0.68);
+            background-image:
+                radial-gradient(circle at 20% 20%, rgba(0, 229, 255, 0.08) 0%, transparent 45%),
+                radial-gradient(circle at 80% 80%, rgba(255, 123, 41, 0.07) 0%, transparent 45%),
+                url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260' viewBox='0 0 260 260'%3E%3Cg fill='none' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round' opacity='0.22'%3E%3C!-- Copa Coctel Martini (Cyan) --%3E%3Cpath stroke='%2300e5ff' d='M26 28h36l-18 22z M44 50v20 M34 70h20 M52 22l7-9 M38 35h12'/%3E%3Ccircle cx='48' cy='32' r='2.5' stroke='%2310e898'/%3E%3C!-- Bandeja con Campana Cloche (Oro) --%3E%3Cpath stroke='%23e5c17b' d='M138 56h54 M144 56c0-15 9-25 21-25s21 10 21 25 M165 31v-5 M161 26h8 M134 61h62'/%3E%3C!-- Sarten con Llama (Naranja) --%3E%3Cpath stroke='%23ff7b29' d='M24 148h34c0 9-7 15-17 15s-17-6-17-15z M58 151l22-5 M35 139c0-5 4-8 6-13 2 4 3 6 3 9 2-2 3-4 3-7 3 4 5 7 5 11'/%3E%3C!-- Botella de Vino/Champagne (Cyan) --%3E%3Cpath stroke='%2300e5ff' d='M214 118h8v12l5 8v28h-18v-28l5-8z M212 146h12 M212 154h12'/%3E%3C!-- Gorro de Chef (Oro) --%3E%3Cpath stroke='%23e5c17b' d='M104 198c-6 0-10-4-10-10 0-5 4-9 9-10 2-6 8-10 15-10s13 4 15 10c5 1 9 5 9 10 0 6-4 10-10 10v14h-28z M104 205h28'/%3E%3C!-- Cubiertos Cruzados (Naranja) --%3E%3Cpath stroke='%23ff7b29' d='M196 200l24 24 M220 200l-24 24 M194 206l6-6 M218 206l-6-6'/%3E%3C!-- Destellos Cyber --%3E%3Cpath stroke='%2310e898' d='M110 92v8 M106 96h8 M224 44v6 M221 47h6 M48 220v8 M44 224h8'/%3E%3C/g%3E%3C/svg%3E");
+            background-size: 100% 100%, 100% 100%, 260px 260px;
+        }
+        .chat-stream-container::-webkit-scrollbar { width: 5px; }
+        .chat-stream-container::-webkit-scrollbar-thumb { background: rgba(229, 193, 123, 0.25); border-radius: 99px; }
+
+        .chat-stream-inner {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            position: relative;
+            z-index: 4;
+        }
+
+        .date-divider {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 6px 0;
+            gap: 12px;
+        }
+        .date-divider::before,
+        .date-divider::after {
+            content: '';
+            flex: 1;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(229, 193, 123, 0.35), transparent);
+        }
+        .date-divider span {
+            color: var(--gold-light);
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 0.64rem;
+            font-weight: 700;
+            padding: 4px 14px;
+            border-radius: 99px;
+            background: rgba(13, 18, 36, 0.85);
+            border: 1px solid var(--border-gold);
+            text-transform: uppercase;
+            letter-spacing: 1.2px;
+        }
+
+        .msg-bubble-row {
+            display: flex;
+            gap: 12px;
+            max-width: 78%;
+            animation: fadeInBubble 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        @keyframes fadeInBubble {
+            from { opacity: 0; transform: translateY(7px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .msg-bubble-row.mine {
+            align-self: flex-end;
+            flex-direction: row-reverse;
+        }
+        .msg-bubble-row.theirs {
+            align-self: flex-start;
+        }
+
+        .msg-avatar {
+            width: 42px;
+            height: 42px;
+            border-radius: 13px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            margin-top: 2px;
+            overflow: hidden;
+            padding: 2px;
+        }
+        .msg-avatar.sala {
+            background: linear-gradient(145deg, #0b2239, #081226);
+            border: 1.5px solid rgba(0, 229, 255, 0.65);
+            box-shadow: 0 4px 14px rgba(0, 229, 255, 0.22);
+        }
+        .msg-avatar.cocina {
+            background: linear-gradient(145deg, #331811, #1e0d18);
+            border: 1.5px solid rgba(255, 123, 41, 0.7);
+            box-shadow: 0 4px 14px rgba(255, 123, 41, 0.22);
+        }
+
+        .msg-body-col {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+        .msg-bubble-row.mine .msg-body-col { align-items: flex-end; }
+        .msg-bubble-row.theirs .msg-body-col { align-items: flex-start; }
+
+        .msg-meta {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            margin-bottom: 5px;
+            padding: 0 4px;
+            font-size: 0.7rem;
+        }
+        .msg-author-name { font-weight: 700; color: #ffffff; text-shadow: 0 1px 4px rgba(0,0,0,0.8); }
+        .msg-dept-pill {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 0.58rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            padding: 1px 8px;
+            border-radius: 99px;
+            letter-spacing: 0.6px;
+        }
+        .msg-dept-pill.sala { background: var(--neon-cyan-soft); color: var(--neon-cyan); border: 1px solid rgba(0, 229, 255, 0.35); }
+        .msg-dept-pill.cocina { background: var(--neon-orange-soft); color: var(--neon-orange); border: 1px solid rgba(255, 123, 41, 0.4); }
+        .msg-dept-pill.room { background: var(--gold-soft); color: var(--gold-light); border: 1px solid rgba(229, 193, 123, 0.5); }
+        .msg-avatar.room { border: 1px solid rgba(229, 193, 123, 0.55); background: rgba(229, 193, 123, 0.12); }
+        .target-pill { display:inline-block; background:rgba(229,193,123,.18); color:var(--gold-light); border:1px solid rgba(229,193,123,.55); border-radius:99px; padding:2px 8px; font-size:.62rem; font-weight:800; letter-spacing:.5px; margin-right:6px; }
+        .btn-room-priority { display:none; width:100%; margin:0 0 9px 0; padding:14px 16px; border-radius:13px; border:2px solid #fff; background:linear-gradient(135deg,#ff2a5f,#ff7b29); color:#fff; font-family:'Space Grotesk',sans-serif; font-size:.95rem; font-weight:900; letter-spacing:.4px; cursor:pointer; box-shadow:0 6px 22px rgba(255,42,95,.45); animation:urgentGlow 1.4s infinite; }
+        .btn-room-priority.visible { display:block; }
+        .btn-room-priority:active { transform:scale(.985); }
+        .btn-push-enable { display:block; width:100%; margin:0 0 8px 0; padding:10px 14px; border-radius:12px; border:2px solid var(--neon-cyan); background:linear-gradient(135deg,#0d3b4c,#112233); color:#dff9ff; font-family:'Space Grotesk',sans-serif; font-size:.88rem; font-weight:800; letter-spacing:.3px; cursor:pointer; }
+        .btn-push-enable:active { transform:scale(.985); }
+        .msg-time { font-family: 'JetBrains Mono', monospace; font-size: 0.62rem; color: var(--text-soft); }
+
+        .msg-card {
+            padding: 12px 17px;
+            border-radius: 16px;
+            font-size: 0.92rem;
+            font-weight: 400;
+            line-height: 1.5;
+            color: var(--text-main);
+            word-break: break-word;
+            box-shadow: 0 6px 22px rgba(0, 0, 0, 0.42);
+            backdrop-filter: blur(8px);
+        }
+        .msg-bubble-row.mine .msg-card {
+            background: linear-gradient(145deg, rgba(0, 229, 255, 0.16) 0%, rgba(16, 25, 52, 0.94) 100%);
+            border: 1px solid rgba(0, 229, 255, 0.42);
+            border-top-right-radius: 4px;
+        }
+        .msg-bubble-row.theirs .msg-card {
+            background: linear-gradient(145deg, rgba(255, 123, 41, 0.14) 0%, rgba(22, 22, 44, 0.95) 100%);
+            border: 1px solid rgba(255, 123, 41, 0.42);
+            border-top-left-radius: 4px;
+        }
+
+        .table-badge-highlight {
+            display: inline-flex;
+            align-items: center;
+            background: linear-gradient(135deg, var(--gold-light), var(--gold));
+            color: #090c1a;
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 0.7rem;
+            font-weight: 800;
+            padding: 2px 8px;
+            border-radius: 6px;
+            margin-right: 7px;
+            cursor: pointer;
+        }
+
+        .msg-card.urgent-msg {
+            background: linear-gradient(145deg, rgba(255, 42, 95, 0.45), rgba(32, 12, 24, 0.96)) !important;
+            border: 1.5px solid var(--neon-crimson) !important;
+            animation: urgentGlow 1.4s infinite;
+        }
+        .msg-card.urgent-msg.acknowledged-card {
+            animation: none !important;
+            border-color: rgba(16, 232, 152, 0.45) !important;
+            background: rgba(14, 34, 40, 0.9) !important;
+        }
+        .urgent-inline-pill {
+            display: inline-block;
+            background: var(--neon-crimson);
+            color: #fff;
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 0.58rem;
+            font-weight: 800;
+            padding: 2px 7px;
+            border-radius: 5px;
+            margin-right: 7px;
+            letter-spacing: 0.6px;
+            vertical-align: middle;
+        }
+
+        .msg-footer-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 8px;
+            flex-wrap: wrap;
+        }
+        .ack-check-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 0.67rem;
+            font-weight: 700;
+            color: var(--neon-emerald);
+            background: rgba(16, 232, 152, 0.12);
+            border: 1px solid rgba(16, 232, 152, 0.35);
+            padding: 3px 10px;
+            border-radius: 99px;
+        }
+        .bubble-quick-replies {
+            display: inline-flex;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        .bqr-btn {
+            background: rgba(9, 12, 26, 0.75);
+            border: 1px solid rgba(0, 229, 255, 0.35);
+            color: var(--text-soft);
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-size: 0.68rem;
+            font-weight: 600;
+            padding: 4px 11px;
+            border-radius: 99px;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+        .bqr-btn:hover {
+            background: var(--neon-cyan);
+            color: #070913;
+            border-color: var(--neon-cyan);
+        }
+
+        /* -----------------------------------------------------------------
+           COMPOSITOR FULL-WIDTH
+           ----------------------------------------------------------------- */
+        .composer-dock {
+            padding: 12px 16px calc(14px + env(safe-area-inset-bottom, 0px)) 16px;
+            background: rgba(8, 11, 24, 0.85);
+            border-top: 1px solid var(--border-subtle);
+            flex-shrink: 0;
+            z-index: 4;
+        }
+        .composer-inner {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--input-bg);
+            border: 1px solid var(--border-soft);
+            border-radius: 13px;
+            padding: 6px 7px;
+            transition: all 0.2s;
+        }
+        .composer-inner:focus-within {
+            border-color: var(--neon-cyan);
+            box-shadow: 0 0 18px rgba(0, 229, 255, 0.2);
+        }
+
+        .table-selector {
+            background: rgba(20, 27, 52, 0.92);
+            color: var(--gold-light);
+            border: 1px solid var(--border-gold);
+            border-radius: 9px;
+            padding: 9px 11px;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-size: 0.76rem;
+            font-weight: 700;
+            outline: none;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .btn-table-pad-trigger {
+            background: var(--gold-soft);
+            border: 1px solid var(--border-gold);
+            color: var(--gold-light);
+            border-radius: 9px;
+            padding: 9px 11px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: none;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+        .input-pill-box {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            min-width: 110px;
+        }
+        .chat-input-box {
+            flex: 1;
+            background: transparent;
+            color: #ffffff;
+            border: none;
+            padding: 9px 11px;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-size: 0.92rem;
+            outline: none;
+            min-width: 0;
+        }
+        .chat-input-box::placeholder { color: var(--text-muted); }
+
+        .btn-mic-dictate {
+            background: transparent;
+            border: none;
+            color: var(--neon-cyan);
+            width: 34px;
+            height: 34px;
+            border-radius: 9px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1rem;
+            flex-shrink: 0;
+        }
+        .btn-mic-dictate:hover { background: rgba(0, 229, 255, 0.12); }
+        .btn-mic-dictate.listening { background: var(--neon-crimson); color: #fff; }
+
+        .btn-send-normal {
+            background: linear-gradient(135deg, var(--neon-cyan) 0%, var(--neon-emerald) 100%);
+            color: #060914;
+            border: none;
+            border-radius: 9px;
+            padding: 10px 18px;
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 0.78rem;
+            font-weight: 800;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+            cursor: pointer;
+            flex-shrink: 0;
+            box-shadow: 0 4px 16px rgba(0, 229, 255, 0.3);
+            transition: transform 0.12s;
+        }
+        .btn-send-normal:active { transform: scale(0.96); }
+
+        .btn-send-urgent {
+            background: linear-gradient(135deg, #ff2a5f, #ff7b29);
+            color: #ffffff;
+            border: 1px solid rgba(255,255,255,0.65);
+            border-radius: 9px;
+            padding: 9px 12px;
+            font-size: 0.92rem;
+            font-weight: 800;
+            cursor: pointer;
+            flex-shrink: 0;
+            box-shadow: 0 4px 16px rgba(255, 42, 95, 0.4);
+        }
+
+        /* -----------------------------------------------------------------
+           PANEL DERECHO: RECORDATORIOS, TABLÓN, BAJAS 86 Y COMANDOS
+           ----------------------------------------------------------------- */
+        .panel-board {
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            gap: 11px;
+        }
+        .panel-board::-webkit-scrollbar { width: 4px; }
+        .panel-board::-webkit-scrollbar-thumb { background: rgba(229, 193, 123, 0.25); border-radius: 99px; }
+
+        .board-section {
+            padding: 14px 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .board-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .board-title {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 0.84rem;
+            font-weight: 700;
+            color: var(--neon-cyan);
+            text-transform: uppercase;
+            letter-spacing: 0.9px;
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+        .board-title.gold { color: var(--gold-light); }
+        .board-title.crimson { color: #fda4af; }
+
+        .head-actions-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .small-pill-btn {
+            background: rgba(0, 229, 255, 0.12);
+            border: 1px solid rgba(0, 229, 255, 0.45);
+            color: var(--neon-cyan);
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-size: 0.7rem;
+            font-weight: 700;
+            padding: 4px 11px;
+            border-radius: 99px;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+        .small-pill-btn:hover { background: var(--neon-cyan); color: #070913; }
+        .small-pill-btn.gold {
+            background: var(--gold-soft);
+            border-color: var(--border-gold);
+            color: var(--gold-light);
+        }
+        .small-pill-btn.gold:hover { background: var(--gold); color: #070913; }
+        .small-pill-btn.danger {
+            background: rgba(255, 42, 95, 0.14);
+            border-color: rgba(255, 42, 95, 0.45);
+            color: #fda4af;
+        }
+        .small-pill-btn.danger:hover { background: var(--neon-crimson); color: #fff; }
+        .small-pill-btn.active-edit {
+            background: var(--neon-crimson);
+            border-color: #fff;
+            color: #fff;
+        }
+
+        .reminder-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .reminder-card {
+            background: linear-gradient(135deg, rgba(229, 193, 123, 0.10), rgba(16, 22, 44, 0.88));
+            border: 1px solid var(--border-gold);
+            border-left: 3px solid var(--gold);
+            border-radius: 11px;
+            padding: 9px 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+        .reminder-time-box {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.86rem;
+            font-weight: 800;
+            color: var(--gold-light);
+            background: rgba(7, 9, 19, 0.75);
+            border: 1px solid var(--border-gold);
+            padding: 4px 8px;
+            border-radius: 8px;
+            flex-shrink: 0;
+        }
+        .reminder-info {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+        .reminder-text { font-size: 0.8rem; font-weight: 600; color: #fff; line-height: 1.3; }
+        .reminder-meta { font-family: 'JetBrains Mono', monospace; font-size: 0.6rem; color: var(--text-muted); text-transform: uppercase; }
+
+        .notice-list { display: flex; flex-direction: column; gap: 7px; }
+        .notice-card {
+            background: rgba(20, 27, 52, 0.65);
+            border: 1px solid var(--border-subtle);
+            border-left: 3px solid var(--neon-cyan);
+            border-radius: 10px;
+            padding: 9px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+        .notice-card-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.6rem;
+            color: var(--neon-cyan);
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+        .notice-card-text { font-size: 0.8rem; color: var(--text-main); line-height: 1.4; }
+        .del-x-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            font-size: 0.8rem;
+            padding: 2px 5px;
+            border-radius: 6px;
+        }
+        .del-x-btn:hover { color: var(--neon-crimson); background: rgba(255, 42, 95, 0.14); }
+
+        .stock86-wrap { display: flex; flex-wrap: wrap; gap: 6px; }
+        .chip-86 {
+            background: rgba(255, 42, 95, 0.15);
+            border: 1px solid rgba(255, 42, 95, 0.45);
+            color: #ffe4e6;
+            font-size: 0.72rem;
+            font-weight: 700;
+            padding: 5px 11px;
+            border-radius: 99px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .chip-86:hover { background: var(--neon-crimson); color: #fff; }
+
+        .qa-grid-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+        .qa-chip {
+            position: relative;
+            width: 100%;
+            background: linear-gradient(150deg, rgba(25, 34, 66, 0.85), rgba(14, 19, 38, 0.92));
+            border: 1px solid rgba(0, 229, 255, 0.25);
+            color: #ffffff;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-size: 0.76rem;
+            font-weight: 600;
+            line-height: 1.28;
+            padding: 10px 11px;
+            border-radius: 12px;
+            cursor: pointer;
+            text-align: left;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 5px;
+            min-height: 58px;
+            transition: all 0.16s ease;
+        }
+        .qa-chip:hover {
+            border-color: var(--neon-cyan);
+            background: linear-gradient(150deg, rgba(0, 229, 255, 0.18), rgba(20, 28, 56, 0.96));
+            transform: translateY(-1.5px);
+        }
+        .qa-chip.urgent-chip {
+            border-color: rgba(255, 42, 95, 0.45);
+            background: linear-gradient(150deg, rgba(255, 42, 95, 0.18), rgba(30, 12, 26, 0.92));
+        }
+        .qa-chip.urgent-chip:hover {
+            border-color: var(--neon-crimson);
+            background: linear-gradient(150deg, rgba(255, 42, 95, 0.34), rgba(45, 14, 28, 0.96));
+        }
+        .qa-chip-tag {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 0.56rem;
+            font-weight: 700;
+            letter-spacing: 0.8px;
+            color: var(--neon-cyan);
+            text-transform: uppercase;
+        }
+        .qa-chip.urgent-chip .qa-chip-tag { color: var(--neon-yellow); }
+
+        .qa-delete-badge {
+            position: absolute;
+            top: -6px;
+            right: -6px;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: var(--neon-crimson);
+            color: #fff;
+            border: 1.5px solid #fff;
+            font-size: 0.65rem;
+            font-weight: 900;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            z-index: 5;
+        }
+
+        /* =================================================================
+           MODALES REFINADOS
+           ================================================================= */
+        .modal-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(5, 7, 16, 0.82);
+            backdrop-filter: blur(12px);
+            z-index: 6000;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+        .modal-backdrop.open { display: flex; }
+
+        .modal-sheet {
+            width: 100%;
+            max-width: 450px;
+            background: linear-gradient(165deg, #141b36 0%, #0b0f21 100%);
+            border: 1px solid var(--border-gold);
+            border-radius: 18px;
+            padding: 22px;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255,255,255,0.08);
+            max-height: 88dvh;
+            overflow-y: auto;
+        }
+        .modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+        .modal-title { font-family: 'Space Grotesk', sans-serif; font-size: 1rem; font-weight: 700; color: var(--gold-light); text-transform: uppercase; letter-spacing: 0.6px; }
+        .modal-close { background: rgba(255,255,255,0.06); border: 1px solid var(--border-subtle); color: var(--text-soft); width: 30px; height: 30px; border-radius: 50%; cursor: pointer; font-weight: 700; }
+        .modal-close:hover { background: rgba(255,255,255,0.14); color: #fff; }
+
+        .form-label { display: block; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: var(--text-soft); margin-bottom: 5px; }
+        .form-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .modal-input { width: 100%; background: var(--input-bg); border: 1px solid var(--border-soft); border-radius: 10px; padding: 10px 13px; color: #fff; font-family: 'Plus Jakarta Sans', sans-serif; font-size: 0.86rem; outline: none; margin-bottom: 12px; }
+        .modal-input:focus { border-color: var(--neon-cyan); }
+
+        .toggle-priority-box {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: rgba(255, 42, 95, 0.08);
+            border: 1px solid rgba(255, 42, 95, 0.3);
+            border-radius: 11px;
+            padding: 11px 14px;
+            margin-bottom: 14px;
+            cursor: pointer;
+        }
+        .toggle-priority-box input { width: 18px; height: 18px; accent-color: var(--neon-crimson); cursor: pointer; }
+
+        .staff-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 14px; }
+        .staff-card-btn { background: rgba(255,255,255,0.04); border: 1px solid var(--border-subtle); color: #fff; padding: 10px 12px; border-radius: 11px; cursor: pointer; display: flex; align-items: center; gap: 9px; font-weight: 600; font-size: 0.82rem; }
+        .staff-card-btn.active { border-color: var(--neon-cyan); background: rgba(0, 229, 255, 0.14); }
+
+        .tp-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+        .tp-cell { background: rgba(255,255,255,0.04); border: 1px solid var(--border-subtle); color: #fff; font-weight: 600; font-size: 0.75rem; padding: 11px 4px; border-radius: 9px; cursor: pointer; text-align: center; }
+        .tp-cell.active { background: var(--gold); color: #070913; font-weight: 800; }
+
+        /* =================================================================
+           RESPONSIVE MÓVIL (< 960px)
+           ================================================================= */
+        @media (max-width: 960px) {
+            .gm-topbar { margin: 8px 8px 0 8px; padding: 10px 10px 8px 10px; gap: 6px; }
+            .gm-hotel-sub, .live-clock, .lbl-desk { display: none; }
+            .gm-main-title { font-size: 1.05rem; }
+            .dept-btn { padding: 4px 8px 4px 5px; font-size: 0.7rem; }
+            .staff-selector-pill { padding: 4px 9px 4px 4px; font-size: 0.72rem; }
+
+            .mobile-view-tabs { display: flex; }
+
+            .gm-workspace { grid-template-columns: 1fr; padding: 8px; }
+            .panel-board {
+                display: none;
+                position: absolute;
+                inset: 8px;
+                z-index: 30;
+                background: var(--bg-deep);
+            }
+            .panel-board.m-active { display: flex; }
+
+            .chat-stream-container { padding: 14px 12px; }
+            .composer-dock { padding: 8px 10px calc(10px + env(safe-area-inset-bottom, 0px)) 10px; }
+            .table-selector { display: none; }
+            .btn-table-pad-trigger { display: inline-flex; }
+            .chat-input-box { font-size: 16px; }
+            .msg-bubble-row { max-width: 92%; }
+            .seasonal-corner-art { width: 95px; height: 95px; bottom: 72px; right: 10px; }
+        }
+        @media (max-width: 768px) {
+            body { height:100dvh; font-size:15px; }
+            .gm-topbar { display:grid; grid-template-columns:1fr auto; grid-template-areas:'brand actions' 'identity identity'; margin:6px 6px 0; padding:8px; gap:7px; border-radius:14px; }
+            .gm-brand { grid-area:brand; min-width:0; }
+            .gm-crest { width:38px; height:38px; flex:0 0 38px; }
+            .gm-main-title { font-size:1.02rem; }
+            .gm-top-right { grid-area:actions; gap:4px; }
+            .gm-top-right .icon-btn { min-width:42px; min-height:42px; justify-content:center; padding:8px; }
+            #pipToggleBtn, #seasonToggleBtn { display:none; }
+            .identity-bar { grid-area:identity; display:grid; grid-template-columns:1fr auto; gap:7px; width:100%; }
+            .dept-switcher { display:grid; grid-template-columns:repeat(3,1fr); width:100%; }
+            .dept-btn { justify-content:center; min-height:46px; padding:6px 4px; font-size:.72rem; gap:4px; }
+            .dept-mini-svg { width:22px; height:22px; flex:0 0 22px; }
+            .staff-selector-pill { min-height:46px; max-width:128px; }
+            #activeStaffNameLabel { overflow:hidden; text-overflow:ellipsis; }
+            .mobile-view-tabs { margin:7px 6px 0; padding:4px; }
+            .m-tab { min-height:48px; font-size:.86rem; justify-content:center; }
+            .gm-workspace { padding:6px; min-height:0; }
+            .panel-chat-center { min-height:0; border-radius:14px; }
+            .chat-subfilter-bar { padding:7px 8px; }
+            .filter-group { flex:1; scrollbar-width:none; }
+            .flt-btn { min-height:40px; padding:8px 11px; white-space:nowrap; }
+            #connTextLabel { display:none; }
+            .chat-stream-container { padding:10px 8px; -webkit-overflow-scrolling:touch; }
+            .msg-bubble-row { max-width:97%; gap:7px; }
+            .msg-avatar { width:34px; height:34px; flex:0 0 34px; border-radius:10px; }
+            .msg-card { padding:10px 12px; font-size:1rem; line-height:1.45; }
+            .bubble-quick-replies { flex-wrap:wrap; }
+            .bqr-btn { min-height:38px; padding:8px 11px; }
+            .composer-dock { padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px)); }
+            .btn-room-priority { min-height:56px; font-size:.92rem; }
+            .btn-push-enable { display:block; min-height:46px; padding:9px 12px; font-size:.86rem; }
+            .composer-inner { display:grid; grid-template-columns:auto 1fr auto auto; gap:6px; padding:6px; align-items:stretch; }
+            .btn-table-pad-trigger { min-height:50px; max-width:92px; overflow:hidden; text-overflow:ellipsis; justify-content:center; }
+            .input-pill-box { min-width:0; background:rgba(255,255,255,.03); border-radius:10px; }
+            .chat-input-box { font-size:16px; padding:12px 8px; }
+            .btn-mic-dictate { width:42px; min-height:50px; }
+            .btn-send-normal { min-height:50px; padding:10px 13px; }
+            .btn-send-urgent { min-width:50px; min-height:50px; font-size:1.15rem; }
+            .panel-board.m-active { inset:6px; padding-bottom:env(safe-area-inset-bottom,0px); }
+            .board-section { padding:12px; }
+            .qa-grid-list { grid-template-columns:1fr 1fr; }
+            .qa-chip { min-height:64px; font-size:.86rem; padding:11px; }
+            .small-pill-btn { min-height:40px; padding:8px 12px; }
+            .modal-backdrop { align-items:flex-end; padding:0; }
+            .modal-sheet { max-width:none; max-height:92dvh; border-radius:20px 20px 0 0; padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px)); }
+            .modal-input { font-size:16px; min-height:50px; }
+            .form-row-2 { grid-template-columns:1fr; }
+            .staff-grid { grid-template-columns:1fr; }
+            .staff-card-btn { min-height:52px; }
+            .tp-grid { grid-template-columns:repeat(3,1fr); }
+            .tp-cell { min-height:52px; }
+            .urgent-box-modal { flex-direction:column; align-items:stretch; margin:10px; }
+            .btn-ack-urgent { min-height:58px; width:100%; }
+            .seasonal-corner-art { display:none; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- CAPA AMBIENTAL DE DECORACIÓN DE TEMPORADA (POR ENCIMA SIN BLOQUEAR CLICS) -->
+    <div id="seasonalLayer" aria-hidden="true"></div>
+
+    <!-- ALERTA ROJA EXTREMA NO-BLOQUEANTE -->
+    <div id="urgentStrobeOverlay" class="urgent-strobe-overlay">
+        <div class="urgent-box-modal">
+            <div style="display:flex; flex-direction:column; align-items:flex-start; text-align:left; min-width:0; flex:1;">
+                <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                    <span class="urgent-header-badge">🚨 ALERTA PRIORITARIA</span>
+                    <span id="urgentSenderTitle" class="urgent-sender-label">DESDE: SALA</span>
+                </div>
+                <div id="urgentGiantText" class="urgent-giant-message">MENSAJE URGENTE</div>
+            </div>
+            <button type="button" class="btn-ack-urgent" onclick="acknowledgeUrgentAlert()">
+                ✓ OÍDO (APAGAR ALARMA)
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL DE IDENTIDAD -->
+    <div id="staffModal" class="modal-backdrop" onclick="closeStaffModal()">
+        <div class="modal-sheet" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <span class="modal-title" id="staffModalTitle">¿Quién está en turno?</span>
+                <button type="button" class="modal-close" onclick="closeStaffModal()">✕</button>
+            </div>
+            <p style="font-size:0.78rem; color:var(--text-soft); margin:0 0 14px 0;">
+                Tu nombre aparecerá en todos los mensajes y confirmaciones de <b>Oído</b>:
+            </p>
+            <div id="staffGridList" class="staff-grid"></div>
+            <div style="border-top:1px solid var(--border-subtle); padding-top:14px; margin-top:6px;">
+                <input type="text" id="customStaffInput" class="modal-input" placeholder="O escribe otro nombre (ej. Fabio, Marc...)" autocomplete="off" />
+                <button type="button" class="btn-send-normal" style="width:100%;" onclick="addAndSelectCustomStaff()">
+                    Guardar y Entrar en Turno
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL NUEVO RECORDATORIO PROGRAMADO -->
+    <div id="modalReminderPrompt" class="modal-backdrop" onclick="closeReminderModal()">
+        <div class="modal-sheet" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <span class="modal-title">⏰ Programar Recordatorio</span>
+                <button type="button" class="modal-close" onclick="closeReminderModal()">✕</button>
+            </div>
+
+            <label class="form-label">Mensaje del Aviso *</label>
+            <input type="text" id="remTextInput" class="modal-input" placeholder="Ej: Cargar lámparas de lobby, revisar cámaras..." autocomplete="off" />
+
+            <div class="form-row-2">
+                <div>
+                    <label class="form-label">Terminal Destino</label>
+                    <select id="remRoleSelect" class="modal-input">
+                        <option value="SALA">🍸 Solo Sala</option>
+                        <option value="COCINA">👨‍🍳 Solo Cocina</option>
+                        <option value="ROOM_SERVICE">🛎️ Solo Room Service</option>
+                        <option value="ALL">🌐 Sala, Cocina y Room Service</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="form-label">Hora de Alerta *</label>
+                    <input type="time" id="remTimeInput" class="modal-input" value="11:30" />
+                </div>
+            </div>
+
+            <div class="form-row-2">
+                <div>
+                    <label class="form-label">Frecuencia</label>
+                    <select id="remModeSelect" class="modal-input" onchange="toggleReminderDateInput()">
+                        <option value="DAILY">🔁 Todos los días</option>
+                        <option value="ONCE">📅 Fecha concreta</option>
+                    </select>
+                </div>
+                <div id="remDateWrap" style="opacity:0.4; pointer-events:none;">
+                    <label class="form-label">Fecha Exacta</label>
+                    <input type="date" id="remDateInput" class="modal-input" />
+                </div>
+            </div>
+
+            <button type="button" class="btn-send-normal" style="width:100%;" onclick="confirmNewReminder()">
+                Guardar Recordatorio
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL NUEVO COMANDO RÁPIDO -->
+    <div id="modalPresetPrompt" class="modal-backdrop" onclick="closePresetModal()">
+        <div class="modal-sheet" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <span class="modal-title" id="presetModalTitle">⚡ Nuevo Comando Rápido</span>
+                <button type="button" class="modal-close" onclick="closePresetModal()">✕</button>
+            </div>
+
+            <label class="form-label">Texto del Mensaje Predeterminado *</label>
+            <input type="text" id="presetTextInput" class="modal-input" placeholder="Ej: 🍷 Traer cubitera a mesa / 🔥 Marchar arroz..." autocomplete="off" />
+
+            <label class="form-label">Etiqueta Corta (Opcional)</label>
+            <input type="text" id="presetTagInput" class="modal-input" placeholder="Ej: PASE, BARRA, AVISO, URGENTE..." maxlength="12" autocomplete="off" />
+
+            <label class="toggle-priority-box">
+                <div>
+                    <div style="font-weight:700; color:#fff; font-size:0.84rem;">🚨 Marcar como Prioritario</div>
+                    <div style="font-size:0.7rem; color:var(--text-soft);">Al pulsarlo saltará la alarma roja y sonido urgente</div>
+                </div>
+                <input type="checkbox" id="presetUrgentCheck" />
+            </label>
+
+            <button type="button" class="btn-send-normal" style="width:100%;" onclick="confirmNewPreset()">
+                Añadir Comando a la Consola
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL SELECTOR DE MESA -->
+    <div id="tablePadModal" class="modal-backdrop" onclick="closeTablePad()">
+        <div class="modal-sheet" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <span class="modal-title">Etiquetar Mesa o Zona</span>
+                <div style="display:flex; align-items:center; gap:8px;">
+                    <button type="button" class="small-pill-btn gold" onclick="promptCustomizeTables()">Editar</button>
+                    <button type="button" class="modal-close" onclick="closeTablePad()">✕</button>
+                </div>
+            </div>
+            <div class="tp-grid" id="tablePadGrid"></div>
+        </div>
+    </div>
+
+    <!-- MODAL AVISO EN TABLÓN -->
+    <div id="modalNoticePrompt" class="modal-backdrop" onclick="closeNoticeModal()">
+        <div class="modal-sheet" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <span class="modal-title">📌 Fijar Nota en Tablón</span>
+                <button type="button" class="modal-close" onclick="closeNoticeModal()">✕</button>
+            </div>
+            <input type="text" id="inputNoticeText" class="modal-input" placeholder="Ej: Grupo de 14 pax a las 21:00 en terraza..." autocomplete="off" />
+            <button type="button" class="btn-send-normal" style="width:100%;" onclick="confirmNewNotice()">
+                Publicar en el Tablón
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL BAJA 86 -->
+    <div id="modal86Prompt" class="modal-backdrop" onclick="close86Modal()">
+        <div class="modal-sheet" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <span class="modal-title" style="color:#fda4af;">⛔ Cantar Baja 86</span>
+                <button type="button" class="modal-close" onclick="close86Modal()">✕</button>
+            </div>
+            <input type="text" id="input86Text" class="modal-input" placeholder="Nombre del plato o bebida agotada..." autocomplete="off" />
+            <button type="button" class="btn-send-urgent" style="width:100%; padding:12px;" onclick="confirmNew86Item()">
+                🚨 Avisar a Sala, Cocina y Room Service
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL PERSONALIZAR MESAS -->
+    <div id="modalTablesEditor" class="modal-backdrop" onclick="closeTablesEditorModal()">
+        <div class="modal-sheet" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <span class="modal-title">Configurar Mesas y Zonas</span>
+                <button type="button" class="modal-close" onclick="closeTablesEditorModal()">✕</button>
+            </div>
+            <textarea id="inputCustomTablesText" class="modal-input" rows="4" style="font-family:'JetBrains Mono',monospace;"></textarea>
+            <div style="display:flex; gap:8px;">
+                <button type="button" class="icon-btn" style="flex:1; justify-content:center;" onclick="restoreDefaultTablesList()">Restaurar</button>
+                <button type="button" class="btn-send-normal" style="flex:2;" onclick="saveCustomTablesFromModal()">Guardar Cambios</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- CABECERA CYBER-LUJO CON GUIRNALDA DE LUCES -->
+    <header class="gm-topbar cyber-frame">
+        <div id="seasonalGarland" class="seasonal-garland" aria-hidden="true"></div>
+
+        <div class="gm-brand">
+            <div class="gm-crest" id="headerRoleAvatarSlot">
+                <span id="realtimeStatusDot" class="conn-dot" title="Sincronizado en tiempo real"></span>
+            </div>
+            <div class="gm-brand-text">
+                <span class="gm-hotel-sub">GRAND MARINA 5* GL</span>
+                <div class="gm-title-row">
+                    <h1 class="gm-main-title">Bit-Chat-Bar</h1>
+                    <span id="seasonalTitleBadge" class="seasonal-title-badge" title="Decoración de temporada activa"></span>
+                </div>
+            </div>
+        </div>
+
+        <div class="identity-bar">
+            <div class="dept-switcher">
+                <button type="button" id="roleBtnSala" class="dept-btn active-sala" onclick="setTerminalRole('SALA')">
+                    <span class="dept-mini-svg" id="btnSalaSvgSlot"></span>
+                    Sala
+                </button>
+                <button type="button" id="roleBtnCocina" class="dept-btn" onclick="setTerminalRole('COCINA')">
+                    <span class="dept-mini-svg" id="btnCocinaSvgSlot"></span>
+                    Cocina
+                </button>
+                <button type="button" id="roleBtnRoom" class="dept-btn" onclick="setTerminalRole('ROOM_SERVICE')">
+                    <span class="dept-mini-svg" id="btnRoomSvgSlot"></span>
+                    Room Service
+                </button>
+            </div>
+
+            <button type="button" class="staff-selector-pill" onclick="openStaffModal()" title="Cambiar camarero o cocinero activo">
+                <span class="staff-avatar-mini" id="activeStaffInitial">E</span>
+                <span id="activeStaffNameLabel">Edgar</span>
+                <span style="font-size:0.65rem; opacity:0.75;">▾</span>
+            </button>
+        </div>
+
+        <div class="gm-top-right">
+            <button type="button" id="pipToggleBtn" class="icon-btn pip-btn" onclick="toggleFloatingAlertMonitor()" title="Abrir monitor flotante sobre el TPV">
+                📺 <span class="lbl-desk">Flotar sobre TPV</span>
+            </button>
+            <button type="button" id="audioToggleBtn" class="icon-btn on" onclick="toggleAudioSystem()" title="Sonido">
+                🔊 <span class="lbl-desk">Audio</span>
+            </button>
+            <button type="button" id="ttsToggleBtn" class="icon-btn" onclick="toggleVoiceTTS()" title="Lectura por voz">
+                🗣️ <span class="lbl-desk">Voz</span>
+            </button>
+            <button type="button" id="seasonToggleBtn" class="icon-btn" onclick="cycleSeasonMode()" title="Cambiar / Probar decoración de temporada">
+                ✨ <span class="lbl-desk">Auto</span>
+            </button>
+            <button type="button" class="icon-btn" style="border-color:var(--border-gold); color:var(--gold-light);" onclick="triggerTestSiren()" title="Probar Alarma">
+                🔔
+            </button>
+            <div id="serviceClock" class="live-clock">00:00</div>
+        </div>
+    </header>
+
+    <!-- PESTAÑAS MÓVIL -->
+    <nav class="mobile-view-tabs">
+        <button type="button" id="mTabChat" class="m-tab active" onclick="switchMobileTab('CHAT')">
+            💬 Chat Pase
+        </button>
+        <button type="button" id="mTabBoard" class="m-tab" onclick="switchMobileTab('BOARD')">
+            📌 Tablón & Alarmas <span id="mBoardBadge" class="m-badge" style="display:none;">0</span>
+        </button>
+    </nav>
+
+    <!-- ÁREA DE TRABAJO FULL-WIDTH -->
+    <div class="gm-workspace">
+
+        <!-- COLUMNA PRINCIPAL: CHAT CON TEXTURA GASTRONÓMICA E ILUSTRACIÓN DE TEMPORADA -->
+        <section class="panel-chat-center cyber-frame">
+            <div class="chat-subfilter-bar">
+                <div class="filter-group">
+                    <button type="button" id="fltAll" class="flt-btn active" onclick="setStreamFilter('ALL')">Todos (72h)</button>
+                    <button type="button" id="fltUrgent" class="flt-btn" onclick="setStreamFilter('URGENT')">🚨 Prioritarios</button>
+                    <button type="button" id="fltPending" class="flt-btn" onclick="setStreamFilter('PENDING')">⏳ Sin Oído</button>
+                </div>
+                <span id="connTextLabel" class="conn-pill">● EN LÍNEA</span>
+            </div>
+
+            <main class="chat-stream-container" id="chatStreamContainer">
+                <div class="chat-stream-inner" id="chatStreamInner"></div>
+            </main>
+
+            <!-- Ilustración neón de temporada en la esquina inferior derecha del chat -->
+            <div id="seasonalCornerArt" class="seasonal-corner-art" aria-hidden="true"></div>
+
+            <!-- COMPOSITOR FULL-WIDTH -->
+            <footer class="composer-dock">
+                <button type="button" id="installAppBtn" class="btn-push-enable" style="display:none;border-color:var(--gold);color:var(--gold-light)" onclick="installMarinaApp()">📲 Instalar Marina Chat como app</button>
+                <button type="button" id="pushEnableBtn" class="btn-push-enable" onclick="enableMarinaPush()">🔔 Activar avisos push en este móvil</button>
+                <button type="button" id="roomPriorityBtn" class="btn-room-priority" onclick="sendRoomServicePriority()">
+                    🛎️ PRIORITARIO ROOM SERVICE · Platos en pase
+                </button>
+                <div class="composer-inner">
+                    <select id="tableSelector" class="table-selector" onchange="syncTablePadButtonLabel()"></select>
+
+                    <button type="button" id="mobileTableTrigger" class="btn-table-pad-trigger" onclick="openTablePad()">
+                        📍 General
+                    </button>
+
+                    <div class="input-pill-box">
+                        <input type="text" id="chatMessageInput" class="chat-input-box" placeholder="Escribe un mensaje..." autocomplete="off" />
+                        <button type="button" id="micDictateBtn" class="btn-mic-dictate" onclick="toggleVoiceDictation()" title="Dictar por voz">
+                            🎤
+                        </button>
+                    </div>
+
+                    <button type="button" class="btn-send-normal" onclick="sendServiceMessage(false)">
+                        Enviar ➤
+                    </button>
+                    <button type="button" class="btn-send-urgent" onclick="sendServiceMessage(true)" title="Enviar con Alarma Prioritaria">
+                        🚨
+                    </button>
+                </div>
+            </footer>
+        </section>
+
+        <!-- COLUMNA DERECHA: RECORDATORIOS, TABLÓN, BAJAS 86 Y COMANDOS -->
+        <aside id="boardPanel" class="panel-board">
+            <div class="board-section cyber-frame">
+                <div class="board-head">
+                    <span class="board-title gold">⏰ Recordatorios</span>
+                    <button type="button" class="small-pill-btn gold" onclick="openReminderModal()">+ Programar</button>
+                </div>
+                <div id="scheduledRemindersList" class="reminder-list"></div>
+            </div>
+
+            <div class="board-section cyber-frame">
+                <div class="board-head">
+                    <span class="board-title">📌 Tablón de Turno</span>
+                    <button type="button" class="small-pill-btn" onclick="openNoticeModal()">+ Fijar</button>
+                </div>
+                <div id="pinnedNoticesList" class="notice-list"></div>
+            </div>
+
+            <div class="board-section cyber-frame">
+                <div class="board-head">
+                    <span class="board-title crimson">⛔ Bajas 86 · Agotados</span>
+                    <button type="button" class="small-pill-btn danger" onclick="promptNew86Item()">+ Cantar 86</button>
+                </div>
+                <div id="stock86List" class="stock86-wrap"></div>
+            </div>
+
+            <div class="board-section cyber-frame" style="flex:1;">
+                <div class="board-head">
+                    <span class="board-title" id="quickActionsTitle">⚡ Comandos de Sala</span>
+                    <div class="head-actions-row">
+                        <button type="button" id="toggleEditPresetsBtn" class="small-pill-btn danger" onclick="toggleEditPresetsMode()" title="Activar borrado de comandos">Editar</button>
+                        <button type="button" class="small-pill-btn" onclick="openPresetModal()">+ Añadir</button>
+                    </div>
+                </div>
+                <div id="quickActionsBar" class="qa-grid-list"></div>
+            </div>
+        </aside>
+
+    </div>
+
+    <video id="pipAlertVideo" muted playsinline style="position:fixed; width:1px; height:1px; opacity:0; pointer-events:none; bottom:0; right:0;"></video>
+
+    <script>
+        // ============================================================================
+        // AVATARES ILUSTRADOS CYBER-LUJO (SALA & COCINA)
+        // ============================================================================
+        const AVATAR_SALA_SVG = `
+            <svg viewBox="0 0 64 64" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+                <rect width="64" height="64" rx="12" fill="rgba(0,229,255,0.12)"/>
+                <path d="M12 62c2-13 10-18 20-18s18 5 20 18z" fill="#0f172a" stroke="#00e5ff" stroke-width="1.8"/>
+                <path d="M26 44l6 10 6-10" fill="#f8fafc"/>
+                <polygon points="24,44 32,48 24,52" fill="#e5c17b"/>
+                <polygon points="40,44 32,48 40,52" fill="#e5c17b"/>
+                <circle cx="32" cy="48" r="2.2" fill="#00e5ff"/>
+                <circle cx="32" cy="28" r="13" fill="#ffdfc4"/>
+                <path d="M19 26c0-9 6-15 14-15 7 0 12 4 12 12-4-4-10-5-16-4-4 1-7 3-10 7z" fill="#1e293b"/>
+                <rect x="20" y="23" width="24" height="6.8" rx="3.4" fill="#070913" stroke="#00e5ff" stroke-width="1.8"/>
+                <line x1="24" y1="26.4" x2="40" y2="26.4" stroke="#10e898" stroke-width="1.8" stroke-linecap="round"/>
+                <path d="M28 34c2 1.8 6 1.8 8 0" fill="none" stroke="#1e293b" stroke-width="1.8" stroke-linecap="round"/>
+                <path d="M47 45h12l-6 7z M53 52v7 M49 59h8" fill="#00e5ff" stroke="#00e5ff" stroke-width="1.4"/>
+            </svg>
+        `;
+
+        const AVATAR_COCINA_SVG = `
+            <svg viewBox="0 0 64 64" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+                <rect width="64" height="64" rx="12" fill="rgba(255,123,41,0.14)"/>
+                <path d="M12 62c2-13 10-17 20-17s18 4 20 17z" fill="#f8fafc" stroke="#ff7b29" stroke-width="1.8"/>
+                <circle cx="28" cy="52" r="1.6" fill="#e5c17b"/>
+                <circle cx="36" cy="52" r="1.6" fill="#e5c17b"/>
+                <circle cx="28" cy="58" r="1.6" fill="#e5c17b"/>
+                <circle cx="36" cy="58" r="1.6" fill="#e5c17b"/>
+                <circle cx="32" cy="33" r="12" fill="#ffdfc4"/>
+                <path d="M20 24c-4 0-7-3-7-7 0-4 3-7 7-7 2-4 7-7 12-7s10 3 12 7c4 0 7 3 7 7 0 4-3 7-7 7v4H20z" fill="#ffffff" stroke="#ff7b29" stroke-width="1.8"/>
+                <line x1="20" y1="25" x2="44" y2="25" stroke="#e5c17b" stroke-width="2.2"/>
+                <rect x="21" y="29" width="22" height="6.2" rx="3" fill="#0b0f21" stroke="#ff7b29" stroke-width="1.8"/>
+                <line x1="25" y1="32.1" x2="39" y2="32.1" stroke="#ffd644" stroke-width="1.8" stroke-linecap="round"/>
+                <path d="M28 39c2 1.6 6 1.6 8 0" fill="none" stroke="#1e293b" stroke-width="1.8" stroke-linecap="round"/>
+                <path d="M52 57c-3 0-5-2.5-5-5.5 0-3 3-5 4-8 1.5 2 2 3.5 2 5 1-1 1.5-2 1.5-3.5 2 2 3 4.5 3 6.5 0 3-2 5.5-5.5 5.5z" fill="#ffd644" stroke="#ff2a5f" stroke-width="1.2"/>
+            </svg>
+        `;
+
+        const AVATAR_ROOM_SVG = `
+            <svg viewBox="0 0 64 64" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+                <rect width="64" height="64" rx="12" fill="rgba(229,193,123,0.16)"/>
+                <circle cx="32" cy="14" r="3" fill="#e5c17b"/>
+                <path d="M14 42a18 18 0 0 1 36 0z" fill="#f8e7c1" stroke="#e5c17b" stroke-width="2.4"/>
+                <path d="M20 34a12 12 0 0 1 8-7" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>
+                <rect x="9" y="42" width="46" height="5" rx="2.5" fill="#e5c17b"/>
+                <rect x="24" y="50" width="16" height="4" rx="2" fill="#00e5ff"/>
+            </svg>
+        `;
+        const ROLE_LABELS = { SALA: 'Sala', COCINA: 'Cocina', ROOM_SERVICE: 'Room Service' };
+        function roleLabel(role) { return ROLE_LABELS[role] || 'Sala'; }
+        function roleAvatar(role) { return role === 'COCINA' ? AVATAR_COCINA_SVG : (role === 'ROOM_SERVICE' ? AVATAR_ROOM_SVG : AVATAR_SALA_SVG); }
+        function roleClass(role) { return role === 'COCINA' ? 'cocina' : (role === 'ROOM_SERVICE' ? 'room' : 'sala'); }
+
+        // ============================================================================
+        // ILUSTRACIONES NEÓN DE TEMPORADA PARA LA ESQUINA DEL CHAT
+        // ============================================================================
+        const SEASONAL_CORNER_SVGS = {
+            christmas: `
+                <svg viewBox="0 0 120 120" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+                    <polygon points="60,12 64,22 75,22 66,28 69,38 60,32 51,38 54,28 45,22 56,22" fill="#ffd644"/>
+                    <polygon points="60,28 88,62 32,62" fill="rgba(16,232,152,0.18)" stroke="#10e898" stroke-width="2.2" stroke-linejoin="round"/>
+                    <polygon points="60,48 96,86 24,86" fill="rgba(16,232,152,0.22)" stroke="#10e898" stroke-width="2.2" stroke-linejoin="round"/>
+                    <polygon points="60,68 104,106 16,106" fill="rgba(0,229,255,0.16)" stroke="#00e5ff" stroke-width="2.2" stroke-linejoin="round"/>
+                    <rect x="52" y="106" width="16" height="10" rx="2" fill="#e5c17b"/>
+                    <circle cx="52" cy="54" r="3.5" fill="#ff2a5f"/>
+                    <circle cx="68" cy="68" r="3.5" fill="#ffd644"/>
+                    <circle cx="44" cy="82" r="3.5" fill="#00e5ff"/>
+                    <circle cx="76" cy="94" r="3.5" fill="#ff2a5f"/>
+                    <circle cx="58" cy="96" r="3.5" fill="#ffd644"/>
+                </svg>`,
+            halloween: `
+                <svg viewBox="0 0 120 120" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M56 28c2-9 8-13 13-13" fill="none" stroke="#10e898" stroke-width="4" stroke-linecap="round"/>
+                    <ellipse cx="60" cy="70" rx="42" ry="34" fill="rgba(255,123,41,0.22)" stroke="#ff7b29" stroke-width="2.5"/>
+                    <ellipse cx="60" cy="70" rx="22" ry="34" fill="none" stroke="#ff7b29" stroke-width="1.6" opacity="0.6"/>
+                    <polygon points="38,58 50,64 40,70" fill="#ffd644"/>
+                    <polygon points="82,58 70,64 80,70" fill="#ffd644"/>
+                    <path d="M38 82q11 10 22 4q11 6 22-4" fill="none" stroke="#ffd644" stroke-width="3.5" stroke-linecap="round"/>
+                </svg>`,
+            santjordi: `
+                <svg viewBox="0 0 120 120" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M60 110V56" stroke="#10e898" stroke-width="3" stroke-linecap="round"/>
+                    <path d="M60 86c14-2 22-10 22-18-10 0-18 6-22 18z" fill="rgba(16,232,152,0.25)" stroke="#10e898" stroke-width="2"/>
+                    <path d="M60 78c-14-2-22-10-22-18 10 0 18 6 22 18z" fill="rgba(16,232,152,0.25)" stroke="#10e898" stroke-width="2"/>
+                    <circle cx="60" cy="40" r="20" fill="rgba(255,42,95,0.25)" stroke="#ff2a5f" stroke-width="2.5"/>
+                    <path d="M50 40c0-6 5-10 10-10s10 4 10 10-4 9-10 9-7-4-7-7 3-5 6-5" fill="none" stroke="#ffd644" stroke-width="2.2" stroke-linecap="round"/>
+                </svg>`,
+            easter: `
+                <svg viewBox="0 0 120 120" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M60 18c22 0 36 30 36 56 0 20-16 32-36 32S24 94 24 74c0-26 14-56 36-56z" fill="rgba(0,229,255,0.16)" stroke="#00e5ff" stroke-width="2.5"/>
+                    <path d="M28 62l16-10 16 10 16-10 16 10" fill="none" stroke="#ffd644" stroke-width="2.5" stroke-linejoin="round"/>
+                    <path d="M27 80l16 10 17-10 17 10 16-10" fill="none" stroke="#ff2a5f" stroke-width="2.5" stroke-linejoin="round"/>
+                </svg>`,
+            summer: `
+                <svg viewBox="0 0 120 120" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+                    <circle cx="84" cy="34" r="16" fill="rgba(255,214,68,0.25)" stroke="#ffd644" stroke-width="2.2"/>
+                    <path d="M46 110c4-24 10-44 16-58" fill="none" stroke="#e5c17b" stroke-width="4" stroke-linecap="round"/>
+                    <path d="M62 52c-16-8-30-4-38 6 M62 52c-18-18-32-16-40-8 M62 52c16-12 30-8 38 4 M62 52c10-18 24-20 34-14" fill="none" stroke="#10e898" stroke-width="3" stroke-linecap="round"/>
+                </svg>`
+        };
+
+        // ============================================================================
+        // MOTOR AUTOMÁTICO DE DECORACIÓN POR TEMPORADA
+        // ============================================================================
+        const SEASON_MODES = ['auto', 'christmas', 'easter', 'santjordi', 'summer', 'halloween', 'off'];
+        const SEASONS_CONFIG = {
+            christmas: {
+                label: 'Navidad',
+                icon: '🎄',
+                badge: '🎄 🎅',
+                particles: ['❄️', '❄️', '✨', '🎄', '🎅', '⭐'],
+                bulbs: ['#ff2a5f', '#ffd644', '#10e898', '#00e5ff'],
+                count: 26
+            },
+            easter: {
+                label: 'Pascua',
+                icon: '🐣',
+                badge: '🐰 🥚',
+                particles: ['🥚', '🐣', '🐰', '🌸', '✨'],
+                bulbs: ['#00e5ff', '#ffd644', '#10e898', '#ff66b2'],
+                count: 20
+            },
+            santjordi: {
+                label: 'Sant Jordi',
+                icon: '🌹',
+                badge: '🌹 📖',
+                particles: ['🌹', '🥀', '🌸', '✨', '🐉'],
+                bulbs: ['#ff2a5f', '#ffd644', '#ff2a5f', '#e5c17b'],
+                count: 22
+            },
+            summer: {
+                label: 'Verano',
+                icon: '🌴',
+                badge: '🌴 ☀️',
+                particles: ['🌴', '☀️', '✨', '🍹', '🌊'],
+                bulbs: ['#00e5ff', '#ffd644', '#10e898', '#ff7b29'],
+                count: 18
+            },
+            halloween: {
+                label: 'Halloween',
+                icon: '🎃',
+                badge: '🎃 🦇',
+                particles: ['🎃', '🦇', '👻', '🕸️', '✨'],
+                bulbs: ['#ff7b29', '#a855f7', '#ffd644', '#ff2a5f'],
+                count: 24
+            },
+            none: {
+                label: 'Normal',
+                icon: '✨',
+                badge: '',
+                particles: [],
+                bulbs: [],
+                count: 0
+            }
+        };
+
+        let seasonModeOverride = localStorage.getItem('gm_season_mode') || 'auto';
+
+        function getEasterSunday(year) {
+            const a = year % 19;
+            const b = Math.floor(year / 100);
+            const c = year % 100;
+            const d = Math.floor(b / 4);
+            const e = b % 4;
+            const f = Math.floor((b + 8) / 25);
+            const g = Math.floor((b - f + 1) / 3);
+            const h = (19 * a + b - d - g + 15) % 30;
+            const i = Math.floor(c / 4);
+            const k = c % 4;
+            const l = (32 + 2 * e + 2 * i - h - k) % 7;
+            const m = Math.floor((a + 11 * h + 22 * l) / 451);
+            const month = Math.floor((h + l - 7 * m + 114) / 31);
+            const day = ((h + l - 7 * m + 114) % 31) + 1;
+            return new Date(year, month - 1, day);
+        }
+
+        function detectAutoSeason(dateObj = new Date()) {
+            const y = dateObj.getFullYear();
+            const m = dateObj.getMonth() + 1;
+            const d = dateObj.getDate();
+
+            if ((m === 12 && d >= 5) || (m === 1 && d <= 6)) return 'christmas';
+            if (m === 4 && d >= 22 && d <= 24) return 'santjordi';
+
+            const easter = getEasterSunday(y);
+            const startEaster = new Date(easter);
+            startEaster.setDate(easter.getDate() - 7);
+            const endEaster = new Date(easter);
+            endEaster.setDate(easter.getDate() + 1);
+            endEaster.setHours(23, 59, 59, 999);
+            if (dateObj >= startEaster && dateObj <= endEaster) return 'easter';
+
+            if ((m === 6 && d >= 21) || m === 7 || m === 8) return 'summer';
+            if ((m === 10 && d >= 25) || (m === 11 && d <= 2)) return 'halloween';
+
+            return 'none';
+        }
+
+        function applySeasonalTheme() {
+            const activeSeason = seasonModeOverride === 'auto'
+                ? detectAutoSeason()
+                : (seasonModeOverride === 'off' ? 'none' : seasonModeOverride);
+
+            const cfg = SEASONS_CONFIG[activeSeason] || SEASONS_CONFIG.none;
+            document.body.dataset.season = activeSeason;
+
+            // Badge junto al título
+            const badge = document.getElementById('seasonalTitleBadge');
+            if (badge) {
+                if (cfg.badge) {
+                    badge.textContent = cfg.badge;
+                    badge.classList.add('visible');
+                } else {
+                    badge.textContent = '';
+                    badge.classList.remove('visible');
+                }
+            }
+
+            // Guirnalda de luces LED en la cabecera
+            const garland = document.getElementById('seasonalGarland');
+            if (garland) {
+                garland.innerHTML = '';
+                if (cfg.bulbs && cfg.bulbs.length > 0) {
+                    garland.classList.add('visible');
+                    for (let i = 0; i < 24; i++) {
+                        const color = cfg.bulbs[i % cfg.bulbs.length];
+                        const bulb = document.createElement('span');
+                        bulb.className = 'garland-bulb';
+                        bulb.style.backgroundColor = color;
+                        bulb.style.boxShadow = `0 0 10px ${color}, 0 0 4px #fff`;
+                        bulb.style.animationDelay = `${(i % 4) * 0.45}s`;
+                        garland.appendChild(bulb);
+                    }
+                } else {
+                    garland.classList.remove('visible');
+                }
+            }
+
+            // Ilustración neón en la esquina del chat
+            const cornerArt = document.getElementById('seasonalCornerArt');
+            if (cornerArt) {
+                cornerArt.innerHTML = SEASONAL_CORNER_SVGS[activeSeason] || '';
+            }
+
+            // Botón de la cabecera
+            const btn = document.getElementById('seasonToggleBtn');
+            if (btn) {
+                if (seasonModeOverride === 'auto') {
+                    btn.innerHTML = `${cfg.icon} <span class="lbl-desk">Auto</span>`;
+                    btn.title = `Modo Automático (${cfg.label}). Pulsa para probar otras temporadas.`;
+                } else if (seasonModeOverride === 'off') {
+                    btn.innerHTML = `🚫 <span class="lbl-desk">Off</span>`;
+                    btn.title = 'Decoración desactivada. Pulsa para volver a Auto.';
+                } else {
+                    btn.innerHTML = `${cfg.icon} <span class="lbl-desk">${cfg.label}</span>`;
+                    btn.title = `Vista previa: ${cfg.label}. Pulsa para cambiar.`;
+                }
+            }
+
+            // Partículas cayendo por delante sin bloquear clics
+            const layer = document.getElementById('seasonalLayer');
+            if (!layer) return;
+            layer.innerHTML = '';
+
+            if (!cfg.particles || cfg.particles.length === 0) return;
+
+            for (let i = 0; i < cfg.count; i++) {
+                const span = document.createElement('span');
+                span.className = 'seasonal-particle';
+                span.textContent = cfg.particles[i % cfg.particles.length];
+
+                const leftPct = Math.random() * 100;
+                const sizePx = 14 + Math.random() * 14;
+                const durationSec = 10 + Math.random() * 13;
+                const delaySec = -(Math.random() * durationSec);
+                const driftPx = (Math.random() * 80 - 40).toFixed(0) + 'px';
+                const rotDeg = (Math.random() * 320 - 160).toFixed(0) + 'deg';
+                const opacityVal = (0.45 + Math.random() * 0.40).toFixed(2);
+
+                span.style.left = `${leftPct}%`;
+                span.style.fontSize = `${sizePx}px`;
+                span.style.animationDuration = `${durationSec}s`;
+                span.style.animationDelay = `${delaySec}s`;
+                span.style.setProperty('--p-drift', driftPx);
+                span.style.setProperty('--p-rot', rotDeg);
+                span.style.setProperty('--p-opacity', opacityVal);
+
+                layer.appendChild(span);
+            }
+        }
+
+        function cycleSeasonMode() {
+            const idx = SEASON_MODES.indexOf(seasonModeOverride);
+            seasonModeOverride = SEASON_MODES[(idx + 1) % SEASON_MODES.length];
+            localStorage.setItem('gm_season_mode', seasonModeOverride);
+            applySeasonalTheme();
+        }
+
+        // ============================================================================
+        // CONFIGURACIÓN SUPABASE Y DATOS PERSISTENTES (CLOUD + LOCAL)
+        // ============================================================================
+        const SUPABASE_URL = 'https://zibifbgcrxpesdyoxnuj.supabase.co';
+        const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InppYmlmYmdjcnhwZXNkeW94bnVqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE5MzIzNzksImV4cCI6MjEwNzUwODM3OX0.QJ0OYcKiaC0v5m-o1eLmjUeSzFaj7VXTsjxJlK-6gX0';
+        // Marina comparteix domini amb Bit-Towns: sense això, el client hereta
+        // la sessió autenticada del joc (localStorage del mateix origen) i les
+        // peticions van com a rol "authenticated", no "anon". Les polítiques de
+        // Marina són per a anon, així que guardar la subscripció push donava
+        // 42501 encara que la taula i les polítiques estiguessin bé.
+        const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+            auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'marina-chat-auth' }
+        });
+
+        const THREE_DAYS_MS = 3 * 24 * 60 * 60 * 1000;
+        const DEFAULT_TABLES = [
+            'MESA 1', 'MESA 2', 'MESA 3', 'MESA 4', 'MESA 5', 'MESA 6',
+            'MESA 7', 'MESA 8', 'MESA 9', 'MESA 10', 'MESA 11', 'MESA 12',
+            'BARRA LOBBY', 'TERRAZA', 'ZONA VIP', 'ROOM SERVICE'
+        ];
+
+        const DEFAULT_STAFF = {
+            SALA: ['Edgar', 'Davide', 'Paloma', 'Judith', 'Maître'],
+            COCINA: ['Chef Ejecutivo', 'Partida Caliente', 'Partida Fría', 'Pastelería'],
+            ROOM_SERVICE: ['Room Service', 'Edgar', 'Davide', 'Paloma', 'Judith']
+        };
+
+        const DEFAULT_REMINDERS = [
+            { id: 'rem-lobby-lamps', role: 'SALA', time: '11:30', mode: 'DAILY', date: '', text: '💡 Cargar las lámparas de lobby' }
+        ];
+
+        const DEFAULT_QUICK_PRESETS = {
+            SALA: [
+                { id: 'p_s1', text: '🥗 Marchar Primeros', tag: 'PASE', urgent: false },
+                { id: 'p_s2', text: '🥩 Marchar Segundos', tag: 'PASE', urgent: false },
+                { id: 'p_s3', text: '🍰 Marchar Postres', tag: 'PASE', urgent: false },
+                { id: 'p_s4', text: '🥂 Clientes VIP en mesa', tag: 'AVISO', urgent: false },
+                { id: 'p_s5', text: '🥖 Pan y aperitivo ya', tag: 'URGENTE', urgent: true },
+                { id: 'p_s6', text: '⚠️ Alergia / Intolerancia', tag: 'URGENTE', urgent: true },
+                { id: 'p_s7', text: '🛑 Alto comanda / Cambio', tag: 'URGENTE', urgent: true }
+            ],
+            COCINA: [
+                { id: 'p_c1', text: '🔥 Platos en pase — Subir', tag: 'URGENTE', urgent: true },
+                { id: 'p_c2', text: '❓ Duda comanda — Subir', tag: 'URGENTE', urgent: true },
+                { id: 'p_c3', text: '✅ Oído — Marchando', tag: 'CONFIRMA', urgent: false },
+                { id: 'p_c4', text: '⏳ Saliendo en 3 min', tag: 'TIEMPO', urgent: false },
+                { id: 'p_c5', text: '🥖 Pan listo en pase', tag: 'PASE', urgent: false },
+                { id: 'p_c6', text: '🛎️ Platos en pase para Room Service — Subir ya', tag: 'ROOM SERVICE', urgent: true, target: 'ROOM_SERVICE' }
+            ],
+            ROOM_SERVICE: [
+                { id: 'p_r1', text: '✅ Oído — Subiendo al pase', tag: 'CONFIRMA', urgent: false },
+                { id: 'p_r2', text: '🛎️ Bandeja recogida, subiendo a habitación', tag: 'ROOM SERVICE', urgent: false },
+                { id: 'p_r3', text: '⏳ En 3 min en el pase', tag: 'TIEMPO', urgent: false },
+                { id: 'p_r4', text: '❓ Duda pedido Room Service', tag: 'URGENTE', urgent: true },
+                { id: 'p_r5', text: '🍽️ Falta cubertería / bandeja', tag: 'AVISO', urgent: false }
+            ]
+        };
+
+        let staffRoster = JSON.parse(localStorage.getItem('gm_staff_roster') || 'null') || DEFAULT_STAFF;
+        let currentRole = localStorage.getItem('gm_terminal_role') || 'SALA';
+        let currentStaffName = localStorage.getItem('gm_active_staff_' + currentRole) || staffRoster[currentRole][0];
+
+        let customTables = JSON.parse(localStorage.getItem('gm_custom_tables') || 'null') || DEFAULT_TABLES;
+        let scheduledReminders = JSON.parse(localStorage.getItem('gm_scheduled_reminders_v1') || 'null') || DEFAULT_REMINDERS;
+        let quickPresets = JSON.parse(localStorage.getItem('gm_quick_presets_v2') || 'null') || DEFAULT_QUICK_PRESETS;
+        let pinnedNotices = JSON.parse(localStorage.getItem('gm_pinned_notices_v2') || 'null') || [];
+        // Migración segura: terminales guardados antes de Room Service
+        ['SALA','COCINA','ROOM_SERVICE'].forEach(r => {
+            if (!Array.isArray(staffRoster[r]) || !staffRoster[r].length) staffRoster[r] = [...DEFAULT_STAFF[r]];
+            if (!Array.isArray(quickPresets[r])) quickPresets[r] = [...(DEFAULT_QUICK_PRESETS[r] || [])];
+        });
+        if (!ROLE_LABELS[currentRole]) currentRole = 'SALA';
+        if (!staffRoster[currentRole].includes(currentStaffName)) currentStaffName = staffRoster[currentRole][0];
+
+        let editPresetsMode = false;
+        let soundEnabled = true;
+        let ttsEnabled = localStorage.getItem('gm_tts_enabled') === 'true';
+        let audioCtx = null;
+        let sirenInterval = null;
+        let activeUrgentMsgId = null;
+        let realtimeChannel = null;
+        let renderedMsgIds = new Set();
+        let lastDateDividerStr = null;
+        let currentStreamFilter = 'ALL';
+        let stock86Items = JSON.parse(localStorage.getItem('gm_stock_86') || '[]');
+        let localHistoryCache = JSON.parse(localStorage.getItem('gm_chat_3d_cache') || '[]');
+
+        const ORIGINAL_DOC_TITLE = document.title;
+        let titleFlashInterval = null;
+        let activeSystemNotification = null;
+        let emergencyPopupWin = null;
+        const ORIGINAL_FAVICON_HREF = document.querySelector("link[rel*='icon']")?.href || 'icon.svg';
+        const URGENT_FAVICON_DATA = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="20" fill="%23FF0022"/><text x="50" y="72" font-size="65" text-anchor="middle">🚨</text></svg>';
+
+        let pipCanvas = null;
+        let pipCtx = null;
+        let pipRenderInterval = null;
+        let docPipWindow = null;
+        let currentUrgentBannerData = null;
+
+        function getTodayISO() {
+            const d = new Date();
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        }
+
+        // ============================================================================
+        // SINCRONIZACIÓN EN LA NUBE (SUPABASE: marina_app_state)
+        // ============================================================================
+        async function saveAppStateToCloud(key, value) {
+            try {
+                await db.from('marina_app_state').upsert({
+                    key,
+                    value,
+                    updated_at: new Date().toISOString()
+                }, { onConflict: 'key' });
+            } catch (e) {
+                console.warn('Error guardando en Supabase:', key, e);
+            }
+        }
+
+        async function loadAppStateFromCloud() {
+            try {
+                const { data, error } = await db.from('marina_app_state').select('key, value');
+                if (error || !data) return;
+
+                data.forEach(row => {
+                    if (row.key === 'reminders' && Array.isArray(row.value)) {
+                        scheduledReminders = row.value;
+                        localStorage.setItem('gm_scheduled_reminders_v1', JSON.stringify(scheduledReminders));
+                    } else if (row.key === 'quick_presets' && row.value) {
+                        quickPresets = row.value;
+                        ['SALA','COCINA','ROOM_SERVICE'].forEach(r => { if (!Array.isArray(quickPresets[r])) quickPresets[r] = [...(DEFAULT_QUICK_PRESETS[r] || [])]; });
+                        localStorage.setItem('gm_quick_presets_v2', JSON.stringify(quickPresets));
+                    } else if (row.key === 'pinned_notices' && Array.isArray(row.value)) {
+                        pinnedNotices = row.value;
+                        localStorage.setItem('gm_pinned_notices_v2', JSON.stringify(pinnedNotices));
+                    } else if (row.key === 'stock_86' && Array.isArray(row.value)) {
+                        stock86Items = row.value;
+                        localStorage.setItem('gm_stock_86', JSON.stringify(stock86Items));
+                    } else if (row.key === 'custom_tables' && Array.isArray(row.value)) {
+                        customTables = row.value;
+                        localStorage.setItem('gm_custom_tables', JSON.stringify(customTables));
+                    }
+                });
+
+                populateTableSelectAndPad();
+                renderScheduledReminders();
+                renderPinnedNotices();
+                renderStock86Bar();
+                renderQuickActions();
+            } catch (e) {
+                console.warn('Error cargando estado de Supabase:', e);
+            }
+        }
+
+        // ============================================================================
+        // 1. MOTOR DE RECORDATORIOS PROGRAMADOS
+        // ============================================================================
+        function checkDailyScheduledAlerts() {
+            const now = new Date();
+            const todayKey = getTodayISO();
+            const currentHHMM = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+            scheduledReminders.forEach(rem => {
+                const appliesToMe = rem.role === 'ALL' || rem.role === currentRole;
+                if (!appliesToMe) return;
+                if (rem.time !== currentHHMM) return;
+
+                if (rem.mode === 'DAILY') {
+                    const firedKey = `gm_rem_fired_${rem.id}_${todayKey}`;
+                    if (!localStorage.getItem(firedKey)) {
+                        localStorage.setItem(firedKey, '1');
+                        showUrgentOverlay({
+                            id: `daily-rem-${rem.id}-${todayKey}`,
+                            sender: rem.role === 'ALL' ? currentRole : rem.role,
+                            message: `‹RECORDATORIO ${rem.time}› ${rem.text}`,
+                            is_urgent: true
+                        });
+                    }
+                } else if (rem.mode === 'ONCE' && rem.date === todayKey) {
+                    const firedKey = `gm_rem_fired_${rem.id}`;
+                    if (!localStorage.getItem(firedKey)) {
+                        localStorage.setItem(firedKey, '1');
+                        showUrgentOverlay({
+                            id: `daily-rem-${rem.id}`,
+                            sender: rem.role === 'ALL' ? currentRole : rem.role,
+                            message: `‹AVISO ${rem.time}› ${rem.text}`,
+                            is_urgent: true
+                        });
+                    }
+                }
+            });
+        }
+
+        function renderScheduledReminders() {
+            const container = document.getElementById('scheduledRemindersList');
+            if (!container) return;
+
+            const sorted = [...scheduledReminders].sort((a, b) => a.time.localeCompare(b.time));
+            if (sorted.length === 0) {
+                container.innerHTML = `<span style="font-size:0.74rem; color:var(--text-muted);">Sin recordatorios programados.</span>`;
+            } else {
+                container.innerHTML = sorted.map(rem => {
+                    const roleLbl = rem.role === 'ALL' ? 'Sala, Cocina & Room Service' : roleLabel(rem.role);
+                    const freqLbl = rem.mode === 'DAILY' ? 'Diario' : (rem.date || 'Puntual');
+                    return `
+                        <div class="reminder-card">
+                            <div class="reminder-time-box">${escapeHtml(rem.time)}</div>
+                            <div class="reminder-info">
+                                <div class="reminder-text">${escapeHtml(rem.text)}</div>
+                                <div class="reminder-meta">${roleLbl} · ${freqLbl}</div>
+                            </div>
+                            <button type="button" class="del-x-btn" onclick="deleteReminder('${rem.id}')" title="Eliminar recordatorio">✕</button>
+                        </div>
+                    `;
+                }).join('');
+            }
+            updateMobileBoardBadge();
+        }
+
+        function openReminderModal() {
+            document.getElementById('remTextInput').value = '';
+            document.getElementById('remRoleSelect').value = currentRole;
+            document.getElementById('remModeSelect').value = 'DAILY';
+            document.getElementById('remDateInput').value = getTodayISO();
+            toggleReminderDateInput();
+            document.getElementById('modalReminderPrompt').classList.add('open');
+            setTimeout(() => document.getElementById('remTextInput').focus(), 80);
+        }
+        function closeReminderModal() { document.getElementById('modalReminderPrompt').classList.remove('open'); }
+        function toggleReminderDateInput() {
+            const mode = document.getElementById('remModeSelect').value;
+            const wrap = document.getElementById('remDateWrap');
+            if (mode === 'ONCE') {
+                wrap.style.opacity = '1';
+                wrap.style.pointerEvents = 'auto';
+            } else {
+                wrap.style.opacity = '0.4';
+                wrap.style.pointerEvents = 'none';
+            }
+        }
+        function confirmNewReminder() {
+            const text = document.getElementById('remTextInput').value.trim();
+            const role = document.getElementById('remRoleSelect').value;
+            const time = document.getElementById('remTimeInput').value;
+            const mode = document.getElementById('remModeSelect').value;
+            const date = mode === 'ONCE' ? (document.getElementById('remDateInput').value || getTodayISO()) : '';
+
+            if (!text || !time) return;
+
+            scheduledReminders.push({
+                id: 'rem_' + Date.now(),
+                role,
+                time,
+                mode,
+                date,
+                text
+            });
+            saveAndBroadcastReminders();
+            closeReminderModal();
+        }
+        function deleteReminder(id) {
+            scheduledReminders = scheduledReminders.filter(r => r.id !== id);
+            saveAndBroadcastReminders();
+        }
+        function saveAndBroadcastReminders() {
+            localStorage.setItem('gm_scheduled_reminders_v1', JSON.stringify(scheduledReminders));
+            renderScheduledReminders();
+            saveAppStateToCloud('reminders', scheduledReminders);
+            if (realtimeChannel) {
+                realtimeChannel.send({ type: 'broadcast', event: 'sync_reminders', payload: { reminders: scheduledReminders } });
+            }
+        }
+
+        // ============================================================================
+        // 2. COMANDOS RÁPIDOS PREDETERMINADOS
+        // ============================================================================
+        function renderQuickActions() {
+            const bar = document.getElementById('quickActionsBar');
+            const titleEl = document.getElementById('quickActionsTitle');
+            const list = quickPresets[currentRole] || [];
+
+            if (titleEl) {
+                titleEl.textContent = currentRole === 'SALA' ? '⚡ Comandos de Sala' : (currentRole === 'COCINA' ? '🔥 Comandos de Cocina' : '🛎️ Comandos de Room Service');
+            }
+
+            if (list.length === 0) {
+                bar.innerHTML = `<span style="font-size:0.74rem; color:var(--text-muted); grid-column:span 2;">Sin comandos. Pulsa + Añadir para crear uno.</span>`;
+                return;
+            }
+
+            bar.innerHTML = list.map((item, idx) => `
+                <button type="button" class="qa-chip ${item.urgent ? 'urgent-chip' : ''}" onclick="handlePresetClick(${idx})">
+                    ${editPresetsMode ? `<span class="qa-delete-badge" onclick="event.stopPropagation(); deleteQuickPreset(${idx})" title="Borrar comando">✕</span>` : ''}
+                    <span class="qa-chip-tag">${escapeHtml(item.tag || (item.urgent ? 'URGENTE' : 'AVISO'))}</span>
+                    <span>${escapeHtml(item.text)}</span>
+                </button>
+            `).join('');
+        }
+
+        function handlePresetClick(idx) {
+            if (editPresetsMode) return;
+            const list = quickPresets[currentRole] || [];
+            const item = list[idx];
+            if (!item) return;
+            const tableVal = document.getElementById('tableSelector').value;
+            const fullText = tableVal ? `${tableVal} ${item.text}` : item.text;
+            dispatchMessagePayload(fullText, Boolean(item.urgent), item.target || null);
+            if (window.innerWidth <= 960) switchMobileTab('CHAT');
+        }
+
+        function toggleEditPresetsMode() {
+            editPresetsMode = !editPresetsMode;
+            const btn = document.getElementById('toggleEditPresetsBtn');
+            btn.classList.toggle('active-edit', editPresetsMode);
+            btn.textContent = editPresetsMode ? 'Listo' : 'Editar';
+            renderQuickActions();
+        }
+
+        function openPresetModal() {
+            document.getElementById('presetModalTitle').textContent = '⚡ Nuevo Comando para ' + roleLabel(currentRole);
+            document.getElementById('presetTextInput').value = '';
+            document.getElementById('presetTagInput').value = '';
+            document.getElementById('presetUrgentCheck').checked = false;
+            document.getElementById('modalPresetPrompt').classList.add('open');
+            setTimeout(() => document.getElementById('presetTextInput').focus(), 80);
+        }
+        function closePresetModal() { document.getElementById('modalPresetPrompt').classList.remove('open'); }
+        function confirmNewPreset() {
+            const text = document.getElementById('presetTextInput').value.trim();
+            if (!text) return;
+            const urgent = document.getElementById('presetUrgentCheck').checked;
+            const tag = document.getElementById('presetTagInput').value.trim().toUpperCase() || (urgent ? 'URGENTE' : 'PASE');
+
+            if (!quickPresets[currentRole]) quickPresets[currentRole] = [];
+            quickPresets[currentRole].push({
+                id: 'p_' + Date.now(),
+                text,
+                tag,
+                urgent
+            });
+            saveAndBroadcastPresets();
+            closePresetModal();
+        }
+        function deleteQuickPreset(idx) {
+            if (!quickPresets[currentRole]) return;
+            quickPresets[currentRole].splice(idx, 1);
+            saveAndBroadcastPresets();
+        }
+        function saveAndBroadcastPresets() {
+            localStorage.setItem('gm_quick_presets_v2', JSON.stringify(quickPresets));
+            renderQuickActions();
+            saveAppStateToCloud('quick_presets', quickPresets);
+            if (realtimeChannel) {
+                realtimeChannel.send({ type: 'broadcast', event: 'sync_quick_presets', payload: { presets: quickPresets } });
+            }
+        }
+
+        // ============================================================================
+        // 3. RELOJ, NAVEGACIÓN, TABLÓN Y STAFF
+        // ============================================================================
+        function initServiceClock() {
+            const tick = () => {
+                const el = document.getElementById('serviceClock');
+                if (el) el.textContent = new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+                checkDailyScheduledAlerts();
+            };
+            tick();
+            setInterval(tick, 10000);
+        }
+
+        function switchMobileTab(tab) {
+            document.querySelectorAll('.m-tab').forEach(b => b.classList.remove('active'));
+            const boardPanel = document.getElementById('boardPanel');
+            boardPanel.classList.remove('m-active');
+
+            if (tab === 'CHAT') {
+                document.getElementById('mTabChat').classList.add('active');
+            } else if (tab === 'BOARD') {
+                document.getElementById('mTabBoard').classList.add('active');
+                boardPanel.classList.add('m-active');
+            }
+        }
+
+        function updateMobileBoardBadge() {
+            const badge = document.getElementById('mBoardBadge');
+            if (!badge) return;
+            const count = stock86Items.length + pinnedNotices.length + scheduledReminders.length;
+            if (count > 0) {
+                badge.textContent = String(count);
+                badge.style.display = 'inline-block';
+            } else {
+                badge.style.display = 'none';
+            }
+        }
+
+        function renderPinnedNotices() {
+            const container = document.getElementById('pinnedNoticesList');
+            if (!container) return;
+            if (pinnedNotices.length === 0) {
+                container.innerHTML = `<span style="font-size:0.74rem; color:var(--text-muted);">Sin notas fijadas para este turno.</span>`;
+            } else {
+                container.innerHTML = pinnedNotices.map((n, idx) => `
+                    <div class="notice-card">
+                        <div class="notice-card-top">
+                            <span>${escapeHtml(n.author)}</span>
+                            <button type="button" class="del-x-btn" onclick="removePinnedNotice(${idx})" title="Quitar nota">✕</button>
+                        </div>
+                        <div class="notice-card-text">${escapeHtml(n.text)}</div>
+                    </div>
+                `).join('');
+            }
+            updateMobileBoardBadge();
+        }
+
+        function openNoticeModal() {
+            document.getElementById('inputNoticeText').value = '';
+            document.getElementById('modalNoticePrompt').classList.add('open');
+            setTimeout(() => document.getElementById('inputNoticeText').focus(), 80);
+        }
+        function closeNoticeModal() { document.getElementById('modalNoticePrompt').classList.remove('open'); }
+        function confirmNewNotice() {
+            const txt = document.getElementById('inputNoticeText').value.trim();
+            if (!txt) return;
+            pinnedNotices.unshift({
+                id: 'n_' + Date.now(),
+                author: `${currentStaffName} · ${roleLabel(currentRole)}`,
+                text: txt
+            });
+            saveAndBroadcastNotices();
+            dispatchMessagePayload(`📌 [AVISO EN TABLÓN]: ${txt}`, false);
+            closeNoticeModal();
+        }
+        function removePinnedNotice(idx) {
+            pinnedNotices.splice(idx, 1);
+            saveAndBroadcastNotices();
+        }
+        function saveAndBroadcastNotices() {
+            localStorage.setItem('gm_pinned_notices_v2', JSON.stringify(pinnedNotices));
+            renderPinnedNotices();
+            saveAppStateToCloud('pinned_notices', pinnedNotices);
+            if (realtimeChannel) {
+                realtimeChannel.send({ type: 'broadcast', event: 'sync_pinned_notices', payload: { notices: pinnedNotices } });
+            }
+        }
+
+        function syncStaffPillUI() {
+            const list = staffRoster[currentRole] || ['Personal'];
+            if (!list.includes(currentStaffName)) currentStaffName = list[0];
+            document.getElementById('activeStaffNameLabel').textContent = currentStaffName;
+            document.getElementById('activeStaffInitial').textContent = currentStaffName.charAt(0).toUpperCase();
+        }
+
+        function openStaffModal() {
+            document.getElementById('staffModalTitle').textContent = currentRole === 'SALA' ? 'Camarero/a en Turno' : (currentRole === 'COCINA' ? 'Cocinero / Partida' : 'Room Service en Turno');
+            const grid = document.getElementById('staffGridList');
+            const list = staffRoster[currentRole] || [];
+
+            grid.innerHTML = list.map(name => `
+                <button type="button" class="staff-card-btn ${name === currentStaffName ? 'active' : ''}" onclick="selectStaffMember('${name.replace(/'/g, "\\'")}')">
+                    <span class="staff-avatar-mini">${name.charAt(0).toUpperCase()}</span>
+                    <span>${escapeHtml(name)}</span>
+                </button>
+            `).join('');
+
+            document.getElementById('customStaffInput').value = '';
+            document.getElementById('staffModal').classList.add('open');
+        }
+        function closeStaffModal() { document.getElementById('staffModal').classList.remove('open'); }
+        function selectStaffMember(name) {
+            currentStaffName = name;
+            localStorage.setItem('gm_active_staff_' + currentRole, name);
+            syncStaffPillUI();
+            closeStaffModal();
+        }
+        function addAndSelectCustomStaff() {
+            const val = document.getElementById('customStaffInput').value.trim();
+            if (!val) return;
+            if (!staffRoster[currentRole].includes(val)) {
+                staffRoster[currentRole].push(val);
+                localStorage.setItem('gm_staff_roster', JSON.stringify(staffRoster));
+            }
+            selectStaffMember(val);
+        }
+
+        function setTerminalRole(role) {
+            ensureAudioContext();
+            currentRole = role;
+            localStorage.setItem('gm_terminal_role', role);
+            if (localStorage.getItem('gm_push_enabled')) { localStorage.setItem('gm_push_enabled', role); if ('serviceWorker' in navigator) navigator.serviceWorker.ready.then(r => r.pushManager.getSubscription()).then(sub => { if (sub) db.from('marina_push_subscriptions').update({ role, updated_at: new Date().toISOString() }).eq('endpoint', sub.endpoint); }).catch(() => {}); }
+            currentStaffName = localStorage.getItem('gm_active_staff_' + currentRole) || staffRoster[currentRole][0];
+
+            document.getElementById('roleBtnSala').className = 'dept-btn' + (role === 'SALA' ? ' active-sala' : '');
+            document.getElementById('roleBtnCocina').className = 'dept-btn' + (role === 'COCINA' ? ' active-cocina' : '');
+            document.getElementById('roleBtnRoom').className = 'dept-btn' + (role === 'ROOM_SERVICE' ? ' active-room' : '');
+            document.getElementById('roomPriorityBtn').classList.toggle('visible', role === 'COCINA');
+
+            const crest = document.getElementById('headerRoleAvatarSlot');
+            const dot = document.getElementById('realtimeStatusDot');
+            crest.innerHTML = roleAvatar(role);
+            if (dot) crest.appendChild(dot);
+            crest.style.borderColor = role === 'COCINA' ? 'var(--neon-orange)' : (role === 'ROOM_SERVICE' ? 'var(--gold)' : 'var(--neon-cyan)');
+
+            syncStaffPillUI();
+            renderQuickActions();
+            realignBubblesForCurrentRole();
+            checkDailyScheduledAlerts();
+        }
+
+        function parseSenderIdentity(rawSender, rawMessage) {
+            let dept = ROLE_LABELS[rawSender] ? rawSender : 'SALA';
+            let staff = roleLabel(dept);
+            let cleanMsg = String(rawMessage || '');
+            let target = null;
+            const targetMatch = cleanMsg.match(/\[PARA:(SALA|COCINA|ROOM_SERVICE)\]\s*/);
+            if (targetMatch) { target = targetMatch[1]; cleanMsg = cleanMsg.replace(targetMatch[0], ''); }
+            const staffMatch = cleanMsg.match(/^‹([^›]+)›\s*(.*)$/);
+            if (staffMatch) {
+                staff = staffMatch[1].trim();
+                cleanMsg = staffMatch[2];
+            }
+            return { dept, staff, cleanMsg, target };
+        }
+        function messageTarget(msgObj) {
+            if (msgObj && ROLE_LABELS[msgObj.target_role]) return msgObj.target_role;
+            return parseSenderIdentity(msgObj && msgObj.sender, msgObj && msgObj.message).target;
+        }
+        function isDirectedToMe(msgObj) {
+            const t = messageTarget(msgObj);
+            return !t || t === currentRole;
+        }
+        async function sendRoomServicePriority() {
+            ensureAudioContext();
+            const tableSel = document.getElementById('tableSelector');
+            const zone = tableSel && tableSel.value ? tableSel.value + ' ' : '';
+            await dispatchMessagePayload(zone + '🛎️ PLATOS EN PASE PARA ROOM SERVICE — Subir ya, por favor', true, 'ROOM_SERVICE');
+            if (navigator.vibrate) navigator.vibrate(120);
+        }
+
+        // Mesas y Bajas 86
+        function populateTableSelectAndPad() {
+            const selectEl = document.getElementById('tableSelector');
+            if (!selectEl) return;
+            const currentVal = selectEl.value;
+            selectEl.innerHTML = `<option value="">📍 General</option>` + customTables.map(t => `<option value="[${t}]">${t}</option>`).join('');
+            selectEl.value = currentVal;
+            initTablePadGrid();
+        }
+
+        function initTablePadGrid() {
+            const selectEl = document.getElementById('tableSelector');
+            const grid = document.getElementById('tablePadGrid');
+            if (!selectEl || !grid) return;
+
+            grid.innerHTML = Array.from(selectEl.options).map(opt => {
+                const label = opt.value ? opt.text : '📍 General';
+                return `<button type="button" class="tp-cell" data-val="${opt.value}" onclick="selectTableFromPad('${opt.value}')">${label}</button>`;
+            }).join('');
+            syncTablePadButtonLabel();
+        }
+
+        function openTablePad() {
+            syncTablePadButtonLabel();
+            document.getElementById('tablePadModal').classList.add('open');
+        }
+        function closeTablePad() { document.getElementById('tablePadModal').classList.remove('open'); }
+
+        function selectTableFromPad(val) {
+            const selectEl = document.getElementById('tableSelector');
+            if (selectEl) selectEl.value = selectEl.value === val ? '' : val;
+            syncTablePadButtonLabel();
+            closeTablePad();
+            if (window.innerWidth <= 960) switchMobileTab('CHAT');
+        }
+
+        function syncTablePadButtonLabel() {
+            const selectEl = document.getElementById('tableSelector');
+            const trigger = document.getElementById('mobileTableTrigger');
+            if (!selectEl || !trigger) return;
+            const val = selectEl.value;
+            trigger.textContent = val ? val.replace(/[\[\]]/g, '') : '📍 General';
+
+            document.querySelectorAll('#tablePadGrid .tp-cell').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.val === val);
+            });
+        }
+
+        function promptCustomizeTables() {
+            closeTablePad();
+            document.getElementById('inputCustomTablesText').value = customTables.join(', ');
+            document.getElementById('modalTablesEditor').classList.add('open');
+        }
+        function closeTablesEditorModal() { document.getElementById('modalTablesEditor').classList.remove('open'); }
+        function restoreDefaultTablesList() { document.getElementById('inputCustomTablesText').value = DEFAULT_TABLES.join(', '); }
+        function saveCustomTablesFromModal() {
+            const input = document.getElementById('inputCustomTablesText').value;
+            const parsed = input.split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
+            if (parsed.length === 0) return;
+            customTables = parsed;
+            localStorage.setItem('gm_custom_tables', JSON.stringify(customTables));
+            populateTableSelectAndPad();
+            closeTablesEditorModal();
+            saveAppStateToCloud('custom_tables', customTables);
+            if (realtimeChannel) {
+                realtimeChannel.send({ type: 'broadcast', event: 'sync_custom_tables', payload: { tables: customTables } });
+            }
+        }
+
+        function renderStock86Bar() {
+            const listEl = document.getElementById('stock86List');
+            if (!listEl) return;
+            if (stock86Items.length === 0) {
+                listEl.innerHTML = `<span style="font-size:0.74rem; color:var(--text-muted);">Toda la carta disponible</span>`;
+            } else {
+                listEl.innerHTML = stock86Items.map((item, idx) => `
+                    <span class="chip-86" onclick="remove86Item(${idx})" title="Pulsa para reponer plato">
+                        ⛔ ${escapeHtml(item)} <span style="opacity:0.7;">✕</span>
+                    </span>
+                `).join('');
+            }
+            updateMobileBoardBadge();
+        }
+
+        function promptNew86Item() {
+            document.getElementById('input86Text').value = '';
+            document.getElementById('modal86Prompt').classList.add('open');
+            setTimeout(() => document.getElementById('input86Text').focus(), 80);
+        }
+        function close86Modal() { document.getElementById('modal86Prompt').classList.remove('open'); }
+        function confirmNew86Item() {
+            const name = document.getElementById('input86Text').value;
+            if (!name || !name.trim()) return;
+            const clean = name.trim().toUpperCase();
+            if (!stock86Items.includes(clean)) {
+                stock86Items.push(clean);
+                saveAndBroadcast86();
+                dispatchMessagePayload(`⛔ [BAJA 86 AGOTADO]: ${clean}`, true);
+            }
+            close86Modal();
+        }
+        function remove86Item(idx) {
+            const removed = stock86Items[idx];
+            stock86Items.splice(idx, 1);
+            saveAndBroadcast86();
+            if (removed) dispatchMessagePayload(`✅ [REPUESTO EN CARTA]: ${removed}`, false);
+        }
+        function saveAndBroadcast86() {
+            localStorage.setItem('gm_stock_86', JSON.stringify(stock86Items));
+            renderStock86Bar();
+            saveAppStateToCloud('stock_86', stock86Items);
+            if (realtimeChannel) {
+                realtimeChannel.send({ type: 'broadcast', event: 'sync_86_list', payload: { items: stock86Items } });
+            }
+        }
+
+        // ============================================================================
+        // 4. MONITOR FLOTANTE (PiP), POPUP DE EMERGENCIA Y AUDIO
+        // ============================================================================
+        async function toggleFloatingAlertMonitor() {
+            ensureAudioContext();
+            const btn = document.getElementById('pipToggleBtn');
+
+            if ('documentPictureInPicture' in window) {
+                try {
+                    if (docPipWindow && !docPipWindow.closed) {
+                        docPipWindow.close();
+                        docPipWindow = null;
+                        btn.classList.remove('on');
+                        return;
+                    }
+                    docPipWindow = await window.documentPictureInPicture.requestWindow({ width: 780, height: 320 });
+                    renderDocPipWindowContent();
+                    btn.classList.add('on');
+                    docPipWindow.addEventListener('pagehide', () => {
+                        docPipWindow = null;
+                        btn.classList.remove('on');
+                    });
+                    return;
+                } catch (e) {}
+            }
+
+            try {
+                const video = document.getElementById('pipAlertVideo');
+                if (document.pictureInPictureElement) {
+                    await document.exitPictureInPicture();
+                    btn.classList.remove('on');
+                    return;
+                }
+                if (!pipCanvas) {
+                    pipCanvas = document.createElement('canvas');
+                    pipCanvas.width = 860;
+                    pipCanvas.height = 360;
+                    pipCtx = pipCanvas.getContext('2d');
+                    drawPipCanvasFrame();
+                    pipRenderInterval = setInterval(drawPipCanvasFrame, 260);
+                    video.srcObject = pipCanvas.captureStream(20);
+                }
+                await video.play();
+                await video.requestPictureInPicture();
+                btn.classList.add('on');
+            } catch (e) {
+                alert('Tu navegador no permite ventana flotante en este dispositivo.');
+            }
+        }
+
+        function renderDocPipWindowContent() {
+            if (!docPipWindow || docPipWindow.closed) return;
+            const d = docPipWindow.document;
+            if (!d.getElementById('pipRoot')) {
+                d.head.innerHTML = `
+                    <style>
+                        @keyframes megaRedFlash {
+                            0%, 100% { background: #e11d48; color: #ffffff; border-color: #ffffff; }
+                            50% { background: #ffd644; color: #000000; border-color: #e11d48; }
+                        }
+                        body {
+                            margin: 0; font-family: sans-serif; height: 100vh; display: flex;
+                            flex-direction: column; align-items: center; justify-content: center;
+                            padding: 20px; text-align: center;
+                            background: #070913; color: #ffffff; box-sizing: border-box;
+                            border: 3px solid #e5c17b;
+                        }
+                        body.urgent { animation: megaRedFlash 0.35s infinite; border-width: 12px; }
+                        .btn {
+                            margin-top: 16px; width: 100%;
+                            background: #10e898; color: #000; border: 3px solid #000;
+                            font-weight: 900; padding: 16px 24px; border-radius: 12px;
+                            cursor: pointer; text-transform: uppercase; font-size: 19px;
+                        }
+                    </style>
+                `;
+                d.body.innerHTML = `<div id="pipRoot" style="width:100%;"></div><button id="pipAckBtn" class="btn" style="display:none;">✓ OÍDO (APAGAR ALARMA)</button>`;
+                d.getElementById('pipAckBtn').onclick = () => { window.acknowledgeUrgentAlert(); };
+            }
+            const root = d.getElementById('pipRoot');
+            const ackBtn = d.getElementById('pipAckBtn');
+            if (currentUrgentBannerData) {
+                d.body.className = 'urgent';
+                ackBtn.style.display = 'block';
+                root.innerHTML = `
+                    <div style="font-size:18px; font-weight:900; letter-spacing:1.5px; text-transform:uppercase;">🚨 ALERTA PRIORITARIA · ${escapeHtml(currentUrgentBannerData.sender)} 🚨</div>
+                    <div style="font-size:clamp(26px, 5vw, 44px); font-weight:900; margin-top:10px; line-height:1.15; text-transform:uppercase;">${escapeHtml(currentUrgentBannerData.text)}</div>
+                `;
+            } else {
+                d.body.className = '';
+                ackBtn.style.display = 'none';
+                root.innerHTML = `
+                    <div style="font-size:15px; color:#e5c17b; font-weight:800; letter-spacing:1px;">BIT-CHAT-BAR · MONITOR DE SERVICIO</div>
+                    <div style="font-size:19px; color:#10e898; font-weight:700; margin-top:10px;">● EN LÍNEA (SIN URGENCIAS)</div>
+                `;
+            }
+        }
+
+        let pipFlashToggle = false;
+        function drawPipCanvasFrame() {
+            if (!pipCtx) return;
+            pipFlashToggle = !pipFlashToggle;
+            const W = 860, H = 360;
+            if (currentUrgentBannerData) {
+                pipCtx.fillStyle = pipFlashToggle ? '#e11d48' : '#ffd644';
+                pipCtx.fillRect(0, 0, W, H);
+                pipCtx.strokeStyle = pipFlashToggle ? '#ffffff' : '#e11d48';
+                pipCtx.lineWidth = 18;
+                pipCtx.strokeRect(9, 9, W - 18, H - 18);
+
+                pipCtx.fillStyle = pipFlashToggle ? '#ffd644' : '#000000';
+                pipCtx.font = '900 28px sans-serif';
+                pipCtx.fillText(`🚨 URGENTE · ${currentUrgentBannerData.sender.toUpperCase()}`, 38, 72);
+
+                pipCtx.fillStyle = pipFlashToggle ? '#ffffff' : '#000000';
+                pipCtx.font = '900 46px sans-serif';
+                const txt = currentUrgentBannerData.text.toUpperCase();
+                pipCtx.fillText(txt.substring(0, 26), 38, 165);
+                if (txt.length > 26) pipCtx.fillText(txt.substring(26, 52), 38, 225);
+                pipCtx.font = '800 22px sans-serif';
+                pipCtx.fillText('VUELVE A BIT-CHAT-BAR PARA PULSAR OÍDO', 38, 310);
+            } else {
+                pipCtx.fillStyle = '#070913';
+                pipCtx.fillRect(0, 0, W, H);
+                pipCtx.strokeStyle = '#e5c17b';
+                pipCtx.lineWidth = 6;
+                pipCtx.strokeRect(3, 3, W - 6, H - 6);
+
+                pipCtx.fillStyle = '#e5c17b';
+                pipCtx.font = 'bold 26px sans-serif';
+                pipCtx.fillText('BIT-CHAT-BAR · MONITOR DE GUARDIA', 45, 135);
+                pipCtx.fillStyle = '#10e898';
+                pipCtx.font = 'bold 32px sans-serif';
+                pipCtx.fillText('● EN LÍNEA (SIN AVISOS URGENTES)', 45, 210);
+            }
+        }
+
+        function openEmergencyPopupWindow(msgObj) {
+            if (!document.hidden && document.hasFocus()) return;
+            try {
+                const { dept, staff, cleanMsg } = parseSenderIdentity(msgObj.sender, msgObj.message);
+                const w = 680, h = 380;
+                const left = Math.round((screen.width - w) / 2);
+                const top = Math.round((screen.height - h) / 2);
+
+                if (!emergencyPopupWin || emergencyPopupWin.closed) {
+                    emergencyPopupWin = window.open('', 'MarinaUrgentPopup', `width=${w},height=${h},left=${left},top=${top},AlwaysOnTop=yes,menubar=no,toolbar=no,location=no,status=no`);
+                }
+                if (emergencyPopupWin) {
+                    emergencyPopupWin.document.open();
+                    emergencyPopupWin.document.write(`
+                        <!DOCTYPE html>
+                        <html>
+                        <head>
+                            <title>🚨 ¡AVISO URGENTE BIT-CHAT-BAR! 🚨</title>
+                            <style>
+                                @keyframes strobe { 0%, 100% { background: #e11d48; color: #fff; } 50% { background: #ffd644; color: #000; } }
+                                body { margin: 0; height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; font-family: sans-serif; padding: 24px; box-sizing: border-box; animation: strobe 0.35s infinite; border: 14px solid #fff; }
+                                button { margin-top: 24px; width: 100%; padding: 20px; font-size: 22px; font-weight: 900; background: #10e898; color: #000; border: 4px solid #000; border-radius: 14px; cursor: pointer; }
+                            </style>
+                        </head>
+                        <body>
+                            <div style="font-size:20px; font-weight:900;">🚨 AVISO URGENTE DESDE ${escapeHtml(staff.toUpperCase())} (${dept}) 🚨</div>
+                            <div style="font-size:40px; font-weight:900; margin-top:14px; text-transform:uppercase;">${escapeHtml(cleanMsg)}</div>
+                            <button onclick="window.opener.acknowledgeUrgentAlert(); window.close();">✓ OÍDO / APAGAR ALARMA</button>
+                        </body>
+                        </html>
+                    `);
+                    emergencyPopupWin.document.close();
+                    emergencyPopupWin.focus();
+                }
+            } catch (e) {}
+        }
+
+        function ensureAudioContext() {
+            if (!audioCtx) {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new AudioContextClass();
+            }
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            requestNotificationPermissionIfNeeded();
+        }
+
+        function requestNotificationPermissionIfNeeded() {
+            if ('Notification' in window && Notification.permission === 'default') {
+                Notification.requestPermission().catch(() => {});
+            }
+        }
+
+        function setFaviconHref(href) {
+            let link = document.querySelector("link[rel*='icon']");
+            if (!link) {
+                link = document.createElement('link');
+                link.rel = 'icon';
+                document.head.appendChild(link);
+            }
+            link.href = href;
+        }
+
+        function startBackgroundTabAlert(alertText, isUrgent = true) {
+            stopBackgroundTabAlert();
+            let step = false;
+            titleFlashInterval = setInterval(() => {
+                document.title = step
+                    ? `🟥🚨 ${alertText.toUpperCase()} 🚨🟥`
+                    : (isUrgent ? '🟨⚠️ ¡¡¡URGENCIA EN PASE!!! ⚠️🟨' : '💬 Nuevo mensaje en Bit-Chat-Bar');
+                setFaviconHref(step ? URGENT_FAVICON_DATA : ORIGINAL_FAVICON_HREF);
+                step = !step;
+            }, 380);
+        }
+
+        function stopBackgroundTabAlert() {
+            if (titleFlashInterval) { clearInterval(titleFlashInterval); titleFlashInterval = null; }
+            document.title = ORIGINAL_DOC_TITLE;
+            setFaviconHref(ORIGINAL_FAVICON_HREF);
+            if (activeSystemNotification) {
+                try { activeSystemNotification.close(); } catch (e) {}
+                activeSystemNotification = null;
+            }
+            if (emergencyPopupWin && !emergencyPopupWin.closed) {
+                try { emergencyPopupWin.close(); } catch (e) {}
+                emergencyPopupWin = null;
+            }
+        }
+
+        function launchSystemNotification(msgObj) {
+            const { dept, staff, cleanMsg } = parseSenderIdentity(msgObj.sender, msgObj.message);
+            const isUrg = Boolean(msgObj.is_urgent);
+
+            if (document.hidden || !document.hasFocus() || isUrg) {
+                startBackgroundTabAlert(`${staff}: ${cleanMsg}`, isUrg);
+            }
+            if (isUrg) openEmergencyPopupWindow(msgObj);
+            if (!('Notification' in window) || Notification.permission !== 'granted') return;
+
+            if (document.hidden || !document.hasFocus() || isUrg) {
+                try {
+                    if (activeSystemNotification) {
+                        try { activeSystemNotification.close(); } catch (e) {}
+                    }
+                    const title = isUrg ? `🟥 🚨 URGENTE: ${staff.toUpperCase()} (${dept}) 🚨 🟥` : `💬 ${staff} (${dept})`;
+                    activeSystemNotification = new Notification(title, {
+                        body: cleanMsg.toUpperCase(),
+                        icon: URGENT_FAVICON_DATA,
+                        badge: URGENT_FAVICON_DATA,
+                        tag: isUrg ? 'gm-urgent-alert' : 'gm-normal-msg',
+                        renotify: true,
+                        requireInteraction: isUrg,
+                        vibrate: [400, 150, 400, 150, 600]
+                    });
+                    activeSystemNotification.onclick = () => {
+                        window.focus();
+                        if (!isUrg) stopBackgroundTabAlert();
+                        activeSystemNotification.close();
+                    };
+                } catch (e) {}
+            }
+        }
+
+        function playNormalNotificationSound() {
+            if (!soundEnabled) return;
+            try {
+                ensureAudioContext();
+                const now = audioCtx.currentTime;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(740, now);
+                osc.frequency.exponentialRampToValueAtTime(987.77, now + 0.18);
+                gain.gain.setValueAtTime(0.25, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now);
+                osc.stop(now + 0.45);
+            } catch (e) {}
+        }
+
+        function playUrgentSirenBurst() {
+            if (!soundEnabled) return;
+            try {
+                ensureAudioContext();
+                const now = audioCtx.currentTime;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(620, now);
+                osc.frequency.linearRampToValueAtTime(1180, now + 0.25);
+                osc.frequency.linearRampToValueAtTime(620, now + 0.5);
+                gain.gain.setValueAtTime(0.45, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.52);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now);
+                osc.stop(now + 0.52);
+            } catch (e) {}
+        }
+
+        function startContinuousUrgentSiren() {
+            stopContinuousUrgentSiren();
+            playUrgentSirenBurst();
+            sirenInterval = setInterval(playUrgentSirenBurst, 550);
+        }
+        function stopContinuousUrgentSiren() {
+            if (sirenInterval) { clearInterval(sirenInterval); sirenInterval = null; }
+        }
+
+        function toggleAudioSystem() {
+            ensureAudioContext();
+            soundEnabled = !soundEnabled;
+            const btn = document.getElementById('audioToggleBtn');
+            btn.classList.toggle('on', soundEnabled);
+            btn.innerHTML = soundEnabled
+                ? `🔊 <span class="lbl-desk">Audio</span>`
+                : `🔇 <span class="lbl-desk">Mute</span>`;
+            if (!soundEnabled) stopContinuousUrgentSiren();
+        }
+
+        function toggleVoiceTTS() {
+            ensureAudioContext();
+            ttsEnabled = !ttsEnabled;
+            localStorage.setItem('gm_tts_enabled', String(ttsEnabled));
+            document.getElementById('ttsToggleBtn').classList.toggle('on', ttsEnabled);
+        }
+
+        function speakIncomingMessage(msgObj) {
+            if (!ttsEnabled || !('speechSynthesis' in window)) return;
+            try {
+                window.speechSynthesis.cancel();
+                const { staff, cleanMsg } = parseSenderIdentity(msgObj.sender, msgObj.message);
+                const spoken = cleanMsg.replace(/[\[\]]/g, ' ');
+                const utter = new SpeechSynthesisUtterance(`${staff} dice: ${spoken}`);
+                utter.lang = 'es-ES';
+                window.speechSynthesis.speak(utter);
+            } catch (e) {}
+        }
+
+        function triggerTestSiren() {
+            ensureAudioContext();
+            showUrgentOverlay({
+                id: 'test-' + Date.now(),
+                sender: currentRole === 'ROOM_SERVICE' ? 'COCINA' : (currentRole === 'COCINA' ? 'ROOM_SERVICE' : 'COCINA'),
+                message: `‹${currentStaffName}› Prueba de Aviso Prioritario en Fondo Rojo`,
+                is_urgent: true
+            });
+        }
+
+        function showUrgentOverlay(msgObj) {
+            activeUrgentMsgId = msgObj.id;
+            const { dept, staff, cleanMsg } = parseSenderIdentity(msgObj.sender, msgObj.message);
+            document.getElementById('urgentSenderTitle').textContent = `${staff.toUpperCase()} · ${dept}`;
+            document.getElementById('urgentGiantText').textContent = cleanMsg;
+
+            document.getElementById('urgentStrobeOverlay').classList.add('active');
+            document.body.classList.add('urgent-alarm-active');
+
+            currentUrgentBannerData = { sender: `${staff} (${dept})`, text: cleanMsg };
+            renderDocPipWindowContent();
+            drawPipCanvasFrame();
+
+            startContinuousUrgentSiren();
+            speakIncomingMessage(msgObj);
+            launchSystemNotification({ ...msgObj, is_urgent: true });
+        }
+
+        async function acknowledgeUrgentAlert() {
+            stopContinuousUrgentSiren();
+            stopBackgroundTabAlert();
+            document.getElementById('urgentStrobeOverlay').classList.remove('active');
+            document.body.classList.remove('urgent-alarm-active');
+            currentUrgentBannerData = null;
+            renderDocPipWindowContent();
+            drawPipCanvasFrame();
+
+            if (activeUrgentMsgId) {
+                await confirmBubbleAcknowledge(activeUrgentMsgId, 'Oído');
+                activeUrgentMsgId = null;
+            }
+        }
+
+        // Dictado por voz
+        let recognition = null;
+        function toggleVoiceDictation() {
+            const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+            const btn = document.getElementById('micDictateBtn');
+            if (!SpeechRec) return;
+            if (recognition) { recognition.stop(); return; }
+            recognition = new SpeechRec();
+            recognition.lang = 'es-ES';
+            btn.classList.add('listening');
+            recognition.onresult = (e) => {
+                const input = document.getElementById('chatMessageInput');
+                input.value = (input.value ? input.value + ' ' : '') + e.results[0][0].transcript;
+                input.focus();
+            };
+            recognition.onend = () => { btn.classList.remove('listening'); recognition = null; };
+            recognition.onerror = () => { btn.classList.remove('listening'); recognition = null; };
+            recognition.start();
+        }
+
+        // Confirmación de Oído
+        async function confirmBubbleAcknowledge(msgId, customReplyText = '') {
+            const isLocalOnly = String(msgId).startsWith('test-') || String(msgId).startsWith('daily-');
+            if (isLocalOnly) return;
+
+            const ackAuthor = `${currentStaffName} (${roleLabel(currentRole)})`;
+            if (realtimeChannel && msgId) {
+                realtimeChannel.send({
+                    type: 'broadcast',
+                    event: 'urgent_ack',
+                    payload: { id: msgId, ackBy: ackAuthor, reply: customReplyText }
+                });
+            }
+            if (msgId) {
+                try {
+                    await db.from('marina_service_chat').update({ acknowledged: true }).eq('id', msgId);
+                } catch (e) {}
+            }
+            markBubbleAcknowledged(msgId, ackAuthor, customReplyText);
+        }
+
+        function markBubbleAcknowledged(msgId, ackByWho, replyLabel = '') {
+            if (activeUrgentMsgId && String(activeUrgentMsgId) === String(msgId)) {
+                stopContinuousUrgentSiren();
+                stopBackgroundTabAlert();
+                document.getElementById('urgentStrobeOverlay').classList.remove('active');
+                document.body.classList.remove('urgent-alarm-active');
+                currentUrgentBannerData = null;
+                renderDocPipWindowContent();
+                drawPipCanvasFrame();
+                activeUrgentMsgId = null;
+            }
+            const ackEl = document.getElementById(`ack-status-${msgId}`);
+            const cardEl = document.getElementById(`msg-card-${msgId}`);
+            const rowEl = document.getElementById(`msg-row-${msgId}`);
+            if (ackEl) {
+                const extra = replyLabel && replyLabel !== 'Oído' ? ` · ${escapeHtml(replyLabel)}` : '';
+                ackEl.innerHTML = `<span class="ack-check-badge">✓✓ Oído por ${escapeHtml(ackByWho || 'Terminal')}${extra}</span>`;
+            }
+            if (cardEl) cardEl.classList.add('acknowledged-card');
+            if (rowEl) {
+                rowEl.dataset.acknowledged = 'true';
+                applyStreamFilter();
+            }
+        }
+
+        // ============================================================================
+        // 5. CHAT Y SUPABASE EN TIEMPO REAL
+        // ============================================================================
+        function setStreamFilter(filterType) {
+            currentStreamFilter = filterType;
+            document.getElementById('fltAll').classList.toggle('active', filterType === 'ALL');
+            document.getElementById('fltUrgent').classList.toggle('active', filterType === 'URGENT');
+            document.getElementById('fltPending').classList.toggle('active', filterType === 'PENDING');
+            applyStreamFilter();
+        }
+
+        function applyStreamFilter() {
+            document.querySelectorAll('.msg-bubble-row').forEach(row => {
+                const isUrg = row.dataset.urgent === 'true';
+                const isAck = row.dataset.acknowledged === 'true';
+                let show = true;
+                if (currentStreamFilter === 'URGENT') show = isUrg;
+                if (currentStreamFilter === 'PENDING') show = !isAck;
+                row.style.display = show ? 'flex' : 'none';
+            });
+        }
+
+        function formatMessageWithTableHighlight(rawText) {
+            const safe = escapeHtml(rawText);
+            return safe.replace(/^(\[[^\]]+\])\s*/i, `<span class="table-badge-highlight" onclick="selectTableFromPad('$1')">$1</span>`);
+        }
+
+        function saveToLocal3DayCache(msgObj) {
+            const cutoff = Date.now() - THREE_DAYS_MS;
+            localHistoryCache = localHistoryCache.filter(m => new Date(m.created_at).getTime() >= cutoff);
+            const exists = localHistoryCache.some(m => String(m.id) === String(msgObj.id) || (m.created_at === msgObj.created_at && m.message === msgObj.message));
+            if (!exists) {
+                localHistoryCache.push(msgObj);
+                localStorage.setItem('gm_chat_3d_cache', JSON.stringify(localHistoryCache.slice(-300)));
+            }
+        }
+
+        function appendMessageToStream(msgObj, playSound = false) {
+            const createdDate = msgObj.created_at ? new Date(msgObj.created_at) : new Date();
+            const createdMs = createdDate.getTime();
+            if (Date.now() - createdMs > THREE_DAYS_MS) return;
+
+            const msgKey = String(msgObj.id || (msgObj.created_at + '_' + msgObj.message));
+            if (renderedMsgIds.has(msgKey)) return;
+            renderedMsgIds.add(msgKey);
+
+            saveToLocal3DayCache(msgObj);
+
+            const inner = document.getElementById('chatStreamInner');
+            const scrollWrap = document.getElementById('chatStreamContainer');
+
+            const dateStrKey = createdDate.toDateString();
+            if (dateStrKey !== lastDateDividerStr) {
+                lastDateDividerStr = dateStrKey;
+                const div = document.createElement('div');
+                div.className = 'date-divider';
+                const today = new Date().toDateString();
+                const lbl = dateStrKey === today ? 'Servicio de Hoy' : createdDate.toLocaleDateString('es-ES', { weekday: 'short', day: '2-digit', month: 'short' });
+                div.innerHTML = `<span>${lbl}</span>`;
+                inner.appendChild(div);
+            }
+
+            const { dept, staff, cleanMsg, target } = parseSenderIdentity(msgObj.sender, msgObj.message);
+            const effectiveTarget = ROLE_LABELS[msgObj.target_role] ? msgObj.target_role : target;
+            const isMine = dept === currentRole;
+            const timeFormatted = createdDate.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+            const rClass = roleClass(dept);
+            const deptLabel = roleLabel(dept);
+            const avatarSvg = roleAvatar(dept);
+
+            const row = document.createElement('div');
+            row.id = `msg-row-${msgObj.id}`;
+            row.className = `msg-bubble-row ${isMine ? 'mine' : 'theirs'}`;
+            row.dataset.sender = dept;
+            row.dataset.urgent = String(Boolean(msgObj.is_urgent));
+            row.dataset.acknowledged = String(Boolean(msgObj.acknowledged));
+
+            row.addEventListener('dblclick', () => { confirmBubbleAcknowledge(msgObj.id, 'Oído'); });
+
+            const quickReplyButtonsHtml = !isMine ? `
+                <div class="bubble-quick-replies">
+                    <button type="button" class="bqr-btn" onclick="confirmBubbleAcknowledge('${msgObj.id}', 'Oído')">✓ Oído</button>
+                    <button type="button" class="bqr-btn" onclick="sendQuickBubbleReply('${msgObj.id}', '🔥 Saliendo ya')">🔥 Saliendo</button>
+                    <button type="button" class="bqr-btn" onclick="sendQuickBubbleReply('${msgObj.id}', '⏳ En 3 min')">⏳ 3 min</button>
+                </div>
+            ` : '';
+
+            row.innerHTML = `
+                <div class="msg-avatar ${rClass}" title="${escapeHtml(staff)}">${avatarSvg}</div>
+                <div class="msg-body-col">
+                    <div class="msg-meta">
+                        <span class="msg-author-name">${escapeHtml(staff)}</span>
+                        <span class="msg-dept-pill ${rClass}">${deptLabel}</span>
+                        <span class="msg-time">${timeFormatted}</span>
+                    </div>
+                    <div id="msg-card-${msgObj.id}" class="msg-card ${msgObj.is_urgent ? 'urgent-msg' : ''} ${msgObj.acknowledged ? 'acknowledged-card' : ''}">
+                        <div>
+                            ${msgObj.is_urgent ? '<span class="urgent-inline-pill">PRIORITARIO</span>' : ''}
+                            ${effectiveTarget ? `<span class="target-pill">🛎️ PARA ${escapeHtml(roleLabel(effectiveTarget).toUpperCase())}</span>` : ''}
+                            <span>${formatMessageWithTableHighlight(cleanMsg)}</span>
+                        </div>
+                        <div class="msg-footer-row">
+                            <div id="ack-status-${msgObj.id}">
+                                ${msgObj.acknowledged ? '<span class="ack-check-badge">✓✓ Oído confirmado</span>' : ''}
+                            </div>
+                            ${quickReplyButtonsHtml}
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            inner.appendChild(row);
+            applyStreamFilter();
+            scrollWrap.scrollTop = scrollWrap.scrollHeight;
+
+            if (playSound) {
+                if (msgObj.is_urgent && !isMine && isDirectedToMe(msgObj)) {
+                    showUrgentOverlay(msgObj);
+                    if (navigator.vibrate) navigator.vibrate([250, 120, 250, 120, 400]);
+                } else if (!isMine && isDirectedToMe(msgObj)) {
+                    playNormalNotificationSound();
+                    speakIncomingMessage(msgObj);
+                    launchSystemNotification(msgObj);
+                }
+            }
+        }
+
+        async function sendQuickBubbleReply(msgId, replyText) {
+            await confirmBubbleAcknowledge(msgId, replyText);
+            await dispatchMessagePayload(replyText, false);
+        }
+
+        function realignBubblesForCurrentRole() {
+            document.querySelectorAll('.msg-bubble-row').forEach(row => {
+                const sender = row.dataset.sender;
+                row.classList.toggle('mine', sender === currentRole);
+                row.classList.toggle('theirs', sender !== currentRole);
+            });
+        }
+
+        async function sendServiceMessage(isUrgent = false) {
+            ensureAudioContext();
+            const input = document.getElementById('chatMessageInput');
+            const tableSel = document.getElementById('tableSelector');
+            const rawText = input.value.trim();
+
+            if (!rawText) return;
+
+            const finalMessage = tableSel.value ? `${tableSel.value} ${rawText}` : rawText;
+            input.value = '';
+
+            await dispatchMessagePayload(finalMessage, isUrgent);
+        }
+
+        async function dispatchMessagePayload(text, isUrgent, targetRole = null) {
+            ensureAudioContext();
+            const tempId = Date.now();
+            const targetMarker = ROLE_LABELS[targetRole] ? `[PARA:${targetRole}] ` : '';
+            const taggedMessage = `${targetMarker}‹${currentStaffName}› ${text}`;
+
+            const payload = {
+                id: tempId,
+                sender: currentRole,
+                message: taggedMessage,
+                is_urgent: Boolean(isUrgent),
+                target_role: ROLE_LABELS[targetRole] ? targetRole : null,
+                acknowledged: false,
+                created_at: new Date().toISOString()
+            };
+
+            appendMessageToStream(payload, false);
+            if (isUrgent) { playNormalNotificationSound(); sendMarinaPush(targetRole, '🚨 Marina Chat · ' + roleLabel(currentRole), text); }
+
+            if (realtimeChannel) {
+                realtimeChannel.send({ type: 'broadcast', event: 'new_service_msg', payload });
+            }
+
+            try {
+                await db.from('marina_service_chat').insert([{
+                    sender: payload.sender,
+                    message: payload.message,
+                    is_urgent: payload.is_urgent,
+                    acknowledged: false
+                }]);
+            } catch (e) {}
+        }
+
+        async function initRealtimeServiceBridge() {
+            const threeDaysAgoIso = new Date(Date.now() - THREE_DAYS_MS).toISOString();
+
+            try {
+                await db.from('marina_service_chat').delete().lt('created_at', threeDaysAgoIso);
+            } catch (e) {}
+
+            try {
+                const { data, error } = await db
+                    .from('marina_service_chat')
+                    .select('*')
+                    .gte('created_at', threeDaysAgoIso)
+                    .order('created_at', { ascending: true })
+                    .limit(300);
+
+                if (!error && data && data.length > 0) {
+                    data.forEach(row => appendMessageToStream(row, false));
+                } else if (localHistoryCache.length > 0) {
+                    localHistoryCache.forEach(row => appendMessageToStream(row, false));
+                }
+            } catch (e) {
+                if (localHistoryCache.length > 0) {
+                    localHistoryCache.forEach(row => appendMessageToStream(row, false));
+                }
+            }
+
+            realtimeChannel = db.channel('grand_marina_lobby_kitchen_bridge', {
+                config: { broadcast: { self: false } }
+            });
+
+            realtimeChannel
+                .on('broadcast', { event: 'new_service_msg' }, ({ payload }) => {
+                    if (payload) appendMessageToStream(payload, true);
+                })
+                .on('broadcast', { event: 'urgent_ack' }, ({ payload }) => {
+                    if (payload && payload.id) {
+                        markBubbleAcknowledged(payload.id, payload.ackBy, payload.reply || '');
+                        playNormalNotificationSound();
+                    }
+                })
+                .on('broadcast', { event: 'sync_86_list' }, ({ payload }) => {
+                    if (payload && Array.isArray(payload.items)) {
+                        stock86Items = payload.items;
+                        localStorage.setItem('gm_stock_86', JSON.stringify(stock86Items));
+                        renderStock86Bar();
+                    }
+                })
+                .on('broadcast', { event: 'sync_pinned_notices' }, ({ payload }) => {
+                    if (payload && Array.isArray(payload.notices)) {
+                        pinnedNotices = payload.notices;
+                        localStorage.setItem('gm_pinned_notices_v2', JSON.stringify(pinnedNotices));
+                        renderPinnedNotices();
+                    }
+                })
+                .on('broadcast', { event: 'sync_reminders' }, ({ payload }) => {
+                    if (payload && Array.isArray(payload.reminders)) {
+                        scheduledReminders = payload.reminders;
+                        localStorage.setItem('gm_scheduled_reminders_v1', JSON.stringify(scheduledReminders));
+                        renderScheduledReminders();
+                    }
+                })
+                .on('broadcast', { event: 'sync_quick_presets' }, ({ payload }) => {
+                    if (payload && payload.presets) {
+                        quickPresets = payload.presets;
+                        localStorage.setItem('gm_quick_presets_v2', JSON.stringify(quickPresets));
+                        renderQuickActions();
+                    }
+                })
+                .on('broadcast', { event: 'sync_custom_tables' }, ({ payload }) => {
+                    if (payload && Array.isArray(payload.tables)) {
+                        customTables = payload.tables;
+                        localStorage.setItem('gm_custom_tables', JSON.stringify(customTables));
+                        populateTableSelectAndPad();
+                    }
+                })
+                .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'marina_service_chat' }, (change) => {
+                    if (change && change.new) appendMessageToStream(change.new, true);
+                })
+                .subscribe((status) => {
+                    const dot = document.getElementById('realtimeStatusDot');
+                    const lbl = document.getElementById('connTextLabel');
+                    if (status === 'SUBSCRIBED') {
+                        if (dot) dot.classList.remove('offline');
+                        if (lbl) { lbl.textContent = '● EN LÍNEA (72H)'; lbl.style.color = 'var(--neon-emerald)'; }
+                    } else if (status === 'CLOSED' || status === 'CHANNEL_ERROR') {
+                        if (dot) dot.classList.add('offline');
+                        if (lbl) { lbl.textContent = '● RECONECTANDO'; lbl.style.color = 'var(--neon-crimson)'; }
+                    }
+                });
+        }
+
+
+        // ===== WEB PUSH (móvil bloqueado / app cerrada) =====
+        function urlBase64ToUint8Array(base64String) {
+            const padding = '='.repeat((4 - base64String.length % 4) % 4);
+            const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+            const raw = atob(base64);
+            return Uint8Array.from([...raw].map(c => c.charCodeAt(0)));
+        }
+        function isIosDevice() { return /iphone|ipad|ipod/i.test(navigator.userAgent); }
+        function isStandaloneApp() { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; }
+        async function marinaPushStatus(msg) {
+            const b = document.getElementById('pushEnableBtn');
+            if (b && msg) b.textContent = msg;
+        }
+        async function enableMarinaPush() {
+            try {
+                if (isIosDevice() && !isStandaloneApp()) {
+                    alert('En iPhone: primero añade Marina Chat a la pantalla de inicio (Compartir → Añadir a pantalla de inicio), ábrela desde ese icono y vuelve a tocar este botón. Apple no permite push desde Safari sin instalar.');
+                    return;
+                }
+                if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+                    alert('Este navegador no soporta avisos push. Usa Chrome en Android o la app instalada en iPhone.');
+                    return;
+                }
+                const reg = await navigator.serviceWorker.register('sw.js', { scope: '/' });
+                await navigator.serviceWorker.ready;
+                const perm = await Notification.requestPermission();
+                if (perm !== 'granted') { alert('Permiso de notificaciones denegado. Actívalo en los ajustes del móvil para Marina Chat.'); return; }
+                // La clave pública VAPID la sirve la Edge Function (sin claves en el código)
+                const { data, error } = await db.functions.invoke('marina-push', { body: { action: 'vapid' } });
+                if (error || !data || !data.publicKey) {
+                    console.error('Marina push: error pidiendo clave VAPID', error, data);
+                    const detail = error ? ((error.context && error.context.status ? 'HTTP ' + error.context.status + ' · ' : '') + (error.message || error)) : 'la función no devolvió publicKey (¿secrets VAPID puestos?)';
+                    await marinaPushStatus('🔔 Push pendiente: servidor no listo · ' + detail);
+                    alert('El móvil está listo, pero el servidor de push no respondió con la clave VAPID (Edge Function marina-push + secrets). Cuando esté, vuelve a tocar este botón.\n\nDetalle: ' + detail);
+                    return;
+                }
+                let sub = await reg.pushManager.getSubscription();
+                if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(data.publicKey) });
+                const subJson = sub.toJSON();
+                // NO usar upsert: INSERT ... ON CONFLICT DO UPDATE exige política
+                // SELECT además de INSERT/UPDATE, y anon no debe poder leer las
+                // suscripciones. Insertar y, si el endpoint ya existe (23505),
+                // actualizar por endpoint: funciona solo con INSERT+UPDATE.
+                const pushRow = { endpoint: subJson.endpoint, role: currentRole, subscription: subJson, updated_at: new Date().toISOString() };
+                let { error: upErr } = await db.from('marina_push_subscriptions').insert(pushRow);
+                if (upErr && upErr.code === '23505') {
+                    // Sense count:'exact': PostgREST compta les files visibles
+                    // per SELECT, i anon no té SELECT (subscripcions
+                    // il·legibles per disseny), així que count tornava 0
+                    // encara que l'UPDATE hagués actualitzat la fila.
+                    // UPDATE sense error = èxit.
+                    const upd = await db.from('marina_push_subscriptions')
+                        .update({ role: pushRow.role, subscription: pushRow.subscription, updated_at: pushRow.updated_at })
+                        .eq('endpoint', pushRow.endpoint);
+                    upErr = upd.error || null;
+                }
+                if (upErr) {
+                    console.error('Marina push: error guardando suscripción', upErr);
+                    const detail = (upErr.code ? upErr.code + ': ' : '') + (upErr.message || upErr);
+                    const missingTable = upErr.code === 'PGRST205' || upErr.code === '42P01';
+                    await marinaPushStatus('🔔 Push pendiente: ' + detail);
+                    alert(missingTable
+                        ? 'Falta crear la tabla marina_push_subscriptions en Supabase (SQL preparado). Después vuelve a tocar este botón.\n\nDetalle: ' + detail
+                        : 'No se pudo guardar la suscripción push en Supabase.\n\nDetalle: ' + detail);
+                    return;
+                }
+                localStorage.setItem('gm_push_enabled', currentRole);
+                await marinaPushStatus('✅ Avisos push activados (' + roleLabel(currentRole) + ')');
+                reg.showNotification('Marina Chat', { body: 'Avisos push activados para ' + roleLabel(currentRole), icon: 'icon.svg', vibrate: [200,100,200] });
+            } catch (e) {
+                alert('No se pudo activar push: ' + (e && e.message ? e.message : e));
+            }
+        }
+        async function sendMarinaPush(targetRole, title, body) {
+            try { await db.functions.invoke('marina-push', { body: { action: 'send', target_role: targetRole || null, sender_role: currentRole, title, body } }); } catch (e) {}
+        }
+        let marinaInstallPrompt = null;
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            marinaInstallPrompt = e;
+            const b = document.getElementById('installAppBtn');
+            if (b && !window.matchMedia('(display-mode: standalone)').matches) b.style.display = 'block';
+        });
+        window.addEventListener('appinstalled', () => {
+            marinaInstallPrompt = null;
+            const b = document.getElementById('installAppBtn');
+            if (b) b.style.display = 'none';
+        });
+        async function installMarinaApp() {
+            if (!marinaInstallPrompt) { alert('En Chrome: menú ⋮ → Instalar aplicación. Si solo sale «Crear acceso directo», recarga la página y espera unos segundos.'); return; }
+            marinaInstallPrompt.prompt();
+            try { await marinaInstallPrompt.userChoice; } catch (e) {}
+            marinaInstallPrompt = null;
+            const b = document.getElementById('installAppBtn');
+            if (b) b.style.display = 'none';
+        }
+        // Registrar SW al cargar (sin pedir permiso hasta que toquen el botón)
+        if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js', { scope: '/' }).catch(() => {}); }
+        document.addEventListener('DOMContentLoaded', () => {
+            const r = localStorage.getItem('gm_push_enabled');
+            if (r) marinaPushStatus('✅ Avisos push activados (' + roleLabel(r) + ') · tocar para renovar');
+        });
+
+        function escapeHtml(text) {
+            if (!text) return '';
+            const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' };
+            return String(text).replace(/[&<>"']/g, m => map[m]);
+        }
+
+        document.getElementById('chatMessageInput').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') { e.preventDefault(); sendServiceMessage(false); }
+        });
+        document.getElementById('input86Text').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') { e.preventDefault(); confirmNew86Item(); }
+        });
+        document.getElementById('inputNoticeText').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') { e.preventDefault(); confirmNewNotice(); }
+        });
+        document.getElementById('remTextInput').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') { e.preventDefault(); confirmNewReminder(); }
+        });
+        document.getElementById('presetTextInput').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') { e.preventDefault(); confirmNewPreset(); }
+        });
+
+        window.addEventListener('focus', () => { if (!activeUrgentMsgId) stopBackgroundTabAlert(); });
+        document.addEventListener('visibilitychange', () => { if (!document.hidden && !activeUrgentMsgId) stopBackgroundTabAlert(); });
+        document.body.addEventListener('click', () => { ensureAudioContext(); }, { once: true });
+
+        window.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('btnSalaSvgSlot').innerHTML = AVATAR_SALA_SVG;
+            document.getElementById('btnCocinaSvgSlot').innerHTML = AVATAR_COCINA_SVG;
+            document.getElementById('btnRoomSvgSlot').innerHTML = AVATAR_ROOM_SVG;
+
+            applySeasonalTheme();
+            initServiceClock();
+            populateTableSelectAndPad();
+            renderScheduledReminders();
+            renderPinnedNotices();
+            renderStock86Bar();
+            setTerminalRole(currentRole);
+            loadAppStateFromCloud();
+            initRealtimeServiceBridge();
+        });
+    </script>
+</body>
+</html>
