@@ -1,4 +1,4 @@
-// Marina Chat service worker v2 (scope /): solo push.
+// Marina Chat service worker v3 (scope /): solo push.
 // No intercepta fetch ni cachea; app separada de Bit-Towns (scope /).
 self.addEventListener('install', () => self.skipWaiting());
 // Fetch passthrough (sin caché): criterio clásico de instalabilidad.
@@ -25,6 +25,9 @@ self.addEventListener('push', (event) => {
     timestamp: data.sentAt || Date.now(),
     tag: 'marina-priority-' + uniqueId,
     renotify: true,
+    // Botón OÍDO en la propia notificación: cierra el aviso sin abrir la
+    // app (y si la app está abierta con sirena, la para por postMessage).
+    actions: [{ action: 'oido', title: '✓ OÍDO · PARAR' }],
     data: { url: data.url || '/', marina: true }
   };
   // Siempre mostrar, haya o no clientes abiertos: nunca depender de la app.
@@ -101,6 +104,14 @@ self.addEventListener('pushsubscriptionchange', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+  if (event.action === 'oido') {
+    // OÍDO desde la notificación: NO abrir ni enfocar la app. Si hay una
+    // ventana abierta con la sirena sonando, avisarle para que la pare.
+    event.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      for (const c of list) c.postMessage({ type: 'marina-stop-alarm' });
+    }));
+    return;
+  }
   const target = (event.notification.data && event.notification.data.url) || '/';
   event.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
     for (const c of list) { if (new URL(c.url).pathname.startsWith('/') && 'focus' in c) return c.focus(); }

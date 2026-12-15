@@ -3587,7 +3587,14 @@
             if (b) b.style.display = 'none';
         }
         // Registrar SW al cargar (sin pedir permiso hasta que toquen el botón)
-        if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js', { scope: '/', updateViaCache: 'none' }).then((reg) => reg.update()).catch(() => {}); }
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js', { scope: '/', updateViaCache: 'none' }).then((reg) => reg.update()).catch(() => {});
+            // Botón OÍDO de la notificación push: si la app está abierta con
+            // la sirena, pararla sin que el usuario tenga que entrar.
+            navigator.serviceWorker.addEventListener('message', (event) => {
+                if (event.data && event.data.type === 'marina-stop-alarm') stopAlarmNow();
+            });
+        }
         document.addEventListener('DOMContentLoaded', () => {
             const r = localStorage.getItem('gm_push_enabled');
             if (r) marinaPushStatus('✅ Avisos push activados (' + roleLabel(r) + ') · tocar para renovar');
