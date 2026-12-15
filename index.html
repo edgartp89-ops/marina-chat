@@ -3520,9 +3520,17 @@
                     alert('El móvil está listo, pero el servidor de push no respondió con la clave VAPID (Edge Function marina-push + secrets). Cuando esté, vuelve a tocar este botón.\n\nDetalle: ' + detail);
                     return;
                 }
-                let sub = await reg.pushManager.getSubscription();
-                if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(data.publicKey) });
+                // Activación explícita = suscripción NUEVA de este dispositivo:
+                // se cancela la anterior y se crea otra, para que cada móvil
+                // tenga su propio endpoint/fila (una fila por dispositivo,
+                // varios Room Service a la vez) y ninguna fila vieja o
+                // compartida pise a otro móvil. La fila anterior queda
+                // caducada y la Edge Function la borra al fallar (404/410).
+                const oldSub = await reg.pushManager.getSubscription();
+                if (oldSub) { try { await oldSub.unsubscribe(); } catch (e) {} }
+                const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(data.publicKey) });
                 const subJson = sub.toJSON();
+                const deviceCode = String(subJson.endpoint || '').slice(-6);
                 const upErr = await saveMarinaPushRow(subJson, currentRole);
                 if (upErr) {
                     console.error('Marina push: error guardando suscripción', upErr);
@@ -3536,7 +3544,7 @@
                 }
                 localStorage.setItem('gm_push_enabled', currentRole);
                 await saveMarinaPushConfig(currentRole, data.publicKey);
-                await marinaPushStatus('✅ Avisos push activados (' + roleLabel(currentRole) + ')');
+                await marinaPushStatus('✅ Avisos push activados (' + roleLabel(currentRole) + ') · dispositivo …' + deviceCode);
                 reg.showNotification('Marina Chat', { body: 'Avisos push activados para ' + roleLabel(currentRole), icon: 'icon.svg', vibrate: [200,100,200] });
             } catch (e) {
                 alert('No se pudo activar push: ' + (e && e.message ? e.message : e));
