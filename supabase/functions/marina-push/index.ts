@@ -11,9 +11,12 @@ const cors = {
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
-  const pub = Deno.env.get("VAPID_PUBLIC_KEY") || "";
-  const priv = Deno.env.get("VAPID_PRIVATE_KEY") || "";
-  const subject = Deno.env.get("VAPID_SUBJECT") || "mailto:admin@bittowns.net";
+  try {
+  const clean = (v: string) => v.trim().replace(/^["']|["']$/g, "").trim();
+  const pub = clean(Deno.env.get("VAPID_PUBLIC_KEY") || "");
+  const priv = clean(Deno.env.get("VAPID_PRIVATE_KEY") || "");
+  let subject = clean(Deno.env.get("VAPID_SUBJECT") || "mailto:admin@bittowns.net");
+  if (/^[^@\s]+@[^@\s]+$/.test(subject)) subject = "mailto:" + subject;
   let body: any = {};
   try { body = await req.json(); } catch { /* noop */ }
 
@@ -30,7 +33,12 @@ Deno.serve(async (req) => {
   const { data: subs, error } = await q;
   if (error) return Response.json({ error: error.message }, { status: 500, headers: cors });
 
+  // id único por envío: el SW lo usa como tag de notificación único para
+  // que cada aviso alerte de nuevo en vez de actualizar el anterior.
+  const pushId = crypto.randomUUID();
   const payload = JSON.stringify({
+    id: pushId,
+    sentAt: Date.now(),
     title: body.title || "🚨 Marina Chat",
     body: String(body.body || "Aviso prioritario").slice(0, 180),
     url: "https://marina.bittowns.net/",
@@ -39,7 +47,14 @@ Deno.serve(async (req) => {
   for (const s of subs || []) {
     if (!body.target_role && body.sender_role && s.role === body.sender_role) continue;
     try {
-      await webpush.sendNotification(s.subscription, payload, { TTL: 300, urgency: "high" });
+      // TTL 300 + urgency high: despierta el móvil bloqueado y aguanta
+      // 5 min si está sin cobertura. Topic único: ningún aviso en cola
+      // puede colapsar/reemplazar a otro en el push service.
+      await webpush.sendNotification(s.subscription, payload, {
+        TTL: 300,
+        urgency: "high",
+        topic: pushId.replace(/-/g, "").slice(0, 32),
+      });
       sent++;
     } catch (e: any) {
       failed++;
@@ -51,4 +66,7 @@ Deno.serve(async (req) => {
     }
   }
   return Response.json({ sent, removed, failed, targeted: (subs || []).length, target_role: body.target_role || null, errors }, { headers: cors });
+  } catch (e: any) {
+    return Response.json({ error: "marina-push crash", detail: String(e && e.message ? e.message : e).slice(0, 300) }, { status: 500, headers: cors });
+  }
 });

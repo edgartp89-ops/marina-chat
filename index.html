@@ -3438,6 +3438,64 @@
             const b = document.getElementById('pushEnableBtn');
             if (b && msg) b.textContent = msg;
         }
+        // Guarda la fila de suscripción: INSERT y, si el endpoint ya existe
+        // (23505), UPDATE por endpoint. NO upsert: exige SELECT y anon no
+        // debe poder leer las suscripciones.
+        async function saveMarinaPushRow(subJson, role) {
+            const pushRow = { endpoint: subJson.endpoint, role, subscription: subJson, updated_at: new Date().toISOString() };
+            let { error: upErr } = await db.from('marina_push_subscriptions').insert(pushRow);
+            if (upErr && upErr.code === '23505') {
+                const upd = await db.from('marina_push_subscriptions')
+                    .update({ role: pushRow.role, subscription: pushRow.subscription, updated_at: pushRow.updated_at })
+                    .eq('endpoint', pushRow.endpoint);
+                upErr = upd.error || null;
+            }
+            return upErr;
+        }
+        // Config que el service worker necesita para re-suscribirse solo si
+        // el navegador rota la suscripción con la app cerrada
+        // (pushsubscriptionchange): rol fijado + datos públicos.
+        async function saveMarinaPushConfig(role, vapidPublicKey) {
+            try {
+                const cache = await caches.open('marina-push-config-v1');
+                if (!vapidPublicKey) {
+                    try {
+                        const prev = await cache.match('/__marina_push_config__');
+                        if (prev) vapidPublicKey = (await prev.json()).vapidPublicKey || null;
+                    } catch (e) {}
+                }
+                await cache.put('/__marina_push_config__', new Response(JSON.stringify({
+                    role, supabaseUrl: SUPABASE_URL, anonKey: SUPABASE_ANON_KEY, vapidPublicKey
+                }), { headers: { 'Content-Type': 'application/json' } }));
+            } catch (e) { /* sin config, la renovación al abrir sigue funcionando */ }
+        }
+        // Renovación silenciosa al abrir/volver a la app: si el navegador
+        // rotó o borró la suscripción, se recrea y se re-guarda con el rol
+        // fijado (no el terminal actual), sin tocar el botón.
+        let marinaPushRenewAt = 0;
+        async function renewMarinaPushSubscription() {
+            const role = localStorage.getItem('gm_push_enabled');
+            if (!role || !ROLE_LABELS[role]) return;
+            if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return;
+            if (Notification.permission !== 'granted') return;
+            if (Date.now() - marinaPushRenewAt < 5 * 60 * 1000) return;
+            marinaPushRenewAt = Date.now();
+            try {
+                const reg = await navigator.serviceWorker.register('sw.js', { scope: '/', updateViaCache: 'none' });
+                reg.update().catch(() => {});
+                await navigator.serviceWorker.ready;
+                let sub = await reg.pushManager.getSubscription();
+                let vapidPublicKey = null;
+                if (!sub) {
+                    const { data, error } = await db.functions.invoke('marina-push', { body: { action: 'vapid' } });
+                    if (error || !data || !data.publicKey) return;
+                    vapidPublicKey = data.publicKey;
+                    sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(data.publicKey) });
+                }
+                const upErr = await saveMarinaPushRow(sub.toJSON(), role);
+                if (!upErr) await saveMarinaPushConfig(role, vapidPublicKey);
+            } catch (e) { console.warn('Marina push renew:', e); }
+        }
         async function enableMarinaPush() {
             try {
                 if (isIosDevice() && !isStandaloneApp()) {
@@ -3448,7 +3506,8 @@
                     alert('Este navegador no soporta avisos push. Usa Chrome en Android o la app instalada en iPhone.');
                     return;
                 }
-                const reg = await navigator.serviceWorker.register('sw.js', { scope: '/' });
+                const reg = await navigator.serviceWorker.register('sw.js', { scope: '/', updateViaCache: 'none' });
+                reg.update().catch(() => {});
                 await navigator.serviceWorker.ready;
                 const perm = await Notification.requestPermission();
                 if (perm !== 'granted') { alert('Permiso de notificaciones denegado. Actívalo en los ajustes del móvil para Marina Chat.'); return; }
@@ -3464,23 +3523,7 @@
                 let sub = await reg.pushManager.getSubscription();
                 if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(data.publicKey) });
                 const subJson = sub.toJSON();
-                // NO usar upsert: INSERT ... ON CONFLICT DO UPDATE exige política
-                // SELECT además de INSERT/UPDATE, y anon no debe poder leer las
-                // suscripciones. Insertar y, si el endpoint ya existe (23505),
-                // actualizar por endpoint: funciona solo con INSERT+UPDATE.
-                const pushRow = { endpoint: subJson.endpoint, role: currentRole, subscription: subJson, updated_at: new Date().toISOString() };
-                let { error: upErr } = await db.from('marina_push_subscriptions').insert(pushRow);
-                if (upErr && upErr.code === '23505') {
-                    // Sense count:'exact': PostgREST compta les files visibles
-                    // per SELECT, i anon no té SELECT (subscripcions
-                    // il·legibles per disseny), així que count tornava 0
-                    // encara que l'UPDATE hagués actualitzat la fila.
-                    // UPDATE sense error = èxit.
-                    const upd = await db.from('marina_push_subscriptions')
-                        .update({ role: pushRow.role, subscription: pushRow.subscription, updated_at: pushRow.updated_at })
-                        .eq('endpoint', pushRow.endpoint);
-                    upErr = upd.error || null;
-                }
+                const upErr = await saveMarinaPushRow(subJson, currentRole);
                 if (upErr) {
                     console.error('Marina push: error guardando suscripción', upErr);
                     const detail = (upErr.code ? upErr.code + ': ' : '') + (upErr.message || upErr);
@@ -3492,6 +3535,7 @@
                     return;
                 }
                 localStorage.setItem('gm_push_enabled', currentRole);
+                await saveMarinaPushConfig(currentRole, data.publicKey);
                 await marinaPushStatus('✅ Avisos push activados (' + roleLabel(currentRole) + ')');
                 reg.showNotification('Marina Chat', { body: 'Avisos push activados para ' + roleLabel(currentRole), icon: 'icon.svg', vibrate: [200,100,200] });
             } catch (e) {
@@ -3543,10 +3587,14 @@
             if (b) b.style.display = 'none';
         }
         // Registrar SW al cargar (sin pedir permiso hasta que toquen el botón)
-        if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js', { scope: '/' }).catch(() => {}); }
+        if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js', { scope: '/', updateViaCache: 'none' }).then((reg) => reg.update()).catch(() => {}); }
         document.addEventListener('DOMContentLoaded', () => {
             const r = localStorage.getItem('gm_push_enabled');
             if (r) marinaPushStatus('✅ Avisos push activados (' + roleLabel(r) + ') · tocar para renovar');
+            renewMarinaPushSubscription();
+        });
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') renewMarinaPushSubscription();
         });
 
         function escapeHtml(text) {
