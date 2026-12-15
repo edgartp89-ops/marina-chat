@@ -28,10 +28,21 @@ Deno.serve(async (req) => {
   }
   webpush.setVapidDetails(subject, pub, priv);
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  // Destinatario estricto: un rol concreto solo recibe ese terminal.
+  // Sin destinatario (clientes antiguos) se aplica la misma ruta que en
+  // la app, nunca «todos»: Sala→Cocina, Cocina→Sala,
+  // Room Service→Cocina. Solo target_all (bajas 86) va a todos menos
+  // al rol emisor.
+  const validRoles = ["SALA", "COCINA", "ROOM_SERVICE"];
+  const defaultTargets: Record<string, string> = { SALA: "COCINA", COCINA: "SALA", ROOM_SERVICE: "COCINA" };
+  const targetAll = body.target_all === true || body.target_role === "ALL";
+  const explicitTarget = validRoles.includes(body.target_role) ? body.target_role : null;
+  const effectiveTarget = explicitTarget || (targetAll ? null : (defaultTargets[body.sender_role] || null));
   let q = db.from("marina_push_subscriptions").select("endpoint, role, subscription");
-  if (body.target_role) q = q.eq("role", body.target_role);
+  if (effectiveTarget) q = q.eq("role", effectiveTarget);
   const { data: subs, error } = await q;
   if (error) return Response.json({ error: error.message }, { status: 500, headers: cors });
+  const eligibleSubs = (subs || []).filter((s: any) => !(targetAll && body.sender_role && s.role === body.sender_role));
 
   // id único por envío: el SW lo usa como tag de notificación único para
   // que cada aviso alerte de nuevo en vez de actualizar el anterior.
@@ -44,8 +55,7 @@ Deno.serve(async (req) => {
     url: "https://marina.bittowns.net/",
   });
   let sent = 0, removed = 0, failed = 0; const errors: any[] = [];
-  for (const s of subs || []) {
-    if (!body.target_role && body.sender_role && s.role === body.sender_role) continue;
+  for (const s of eligibleSubs) {
     try {
       // TTL 300 + urgency high: despierta el móvil bloqueado y aguanta
       // 5 min si está sin cobertura. Topic único: ningún aviso en cola
@@ -79,7 +89,7 @@ Deno.serve(async (req) => {
       }
     }
   }
-  return Response.json({ sent, removed, failed, targeted: (subs || []).length, target_role: body.target_role || null, errors }, { headers: cors });
+  return Response.json({ sent, removed, failed, targeted: eligibleSubs.length, target_role: targetAll ? "ALL" : effectiveTarget, errors }, { headers: cors });
   } catch (e: any) {
     return Response.json({ error: "marina-push crash", detail: String(e && e.message ? e.message : e).slice(0, 300) }, { status: 500, headers: cors });
   }

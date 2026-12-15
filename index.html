@@ -2246,6 +2246,7 @@
                         showUrgentOverlay({
                             id: `daily-rem-${rem.id}-${todayKey}`,
                             sender: rem.role === 'ALL' ? currentRole : rem.role,
+                            target_role: rem.role,
                             message: `‹RECORDATORIO ${rem.time}› ${rem.text}`,
                             is_urgent: true
                         });
@@ -2257,6 +2258,7 @@
                         showUrgentOverlay({
                             id: `daily-rem-${rem.id}`,
                             sender: rem.role === 'ALL' ? currentRole : rem.role,
+                            target_role: rem.role,
                             message: `‹AVISO ${rem.time}› ${rem.text}`,
                             is_urgent: true
                         });
@@ -2501,7 +2503,7 @@
                 text: txt
             });
             saveAndBroadcastNotices();
-            dispatchMessagePayload(`📌 [AVISO EN TABLÓN]: ${txt}`, false);
+            dispatchMessagePayload(`📌 [AVISO EN TABLÓN]: ${txt}`, false, 'ALL');
             closeNoticeModal();
         }
         function removePinnedNotice(idx) {
@@ -2590,7 +2592,7 @@
             let staff = roleLabel(dept);
             let cleanMsg = String(rawMessage || '');
             let target = null;
-            const targetMatch = cleanMsg.match(/\[PARA:(SALA|COCINA|ROOM_SERVICE)\]\s*/);
+            const targetMatch = cleanMsg.match(/\[PARA:(SALA|COCINA|ROOM_SERVICE|ALL)\]\s*/);
             if (targetMatch) { target = targetMatch[1]; cleanMsg = cleanMsg.replace(targetMatch[0], ''); }
             const staffMatch = cleanMsg.match(/^‹([^›]+)›\s*(.*)$/);
             if (staffMatch) {
@@ -2600,12 +2602,27 @@
             return { dept, staff, cleanMsg, target };
         }
         function messageTarget(msgObj) {
-            if (msgObj && ROLE_LABELS[msgObj.target_role]) return msgObj.target_role;
+            if (msgObj && (ROLE_LABELS[msgObj.target_role] || msgObj.target_role === 'ALL')) return msgObj.target_role;
             return parseSenderIdentity(msgObj && msgObj.sender, msgObj && msgObj.message).target;
         }
+        // Ruta de alertas cuando el mensaje no trae destinatario explícito.
+        // Antes, «sin destinatario» significaba «todos», y por eso Room
+        // Service oía las alarmas Sala↔Cocina. Ahora cada terminal solo
+        // suena si la alerta va dirigida a él:
+        //   Sala → Cocina · Cocina → Sala · Room Service → Cocina.
+        // El prioritario de platos en pase sigue siendo explícito
+        // Cocina → Room Service, y solo ALL (bajas 86, tablón,
+        // recordatorios para todos) suena en los tres terminales.
+        const DEFAULT_ALERT_TARGETS = { SALA: 'COCINA', COCINA: 'SALA', ROOM_SERVICE: 'COCINA' };
+        function defaultAlertTarget(senderRole) {
+            return DEFAULT_ALERT_TARGETS[senderRole] || 'COCINA';
+        }
+        function alertTarget(msgObj) {
+            return messageTarget(msgObj) || defaultAlertTarget(msgObj && msgObj.sender);
+        }
         function isDirectedToMe(msgObj) {
-            const t = messageTarget(msgObj);
-            return !t || t === currentRole;
+            const t = alertTarget(msgObj);
+            return t === 'ALL' || t === currentRole;
         }
         async function sendRoomServicePriority() {
             ensureAudioContext();
@@ -2712,7 +2729,7 @@
             if (!stock86Items.includes(clean)) {
                 stock86Items.push(clean);
                 saveAndBroadcast86();
-                dispatchMessagePayload(`⛔ [BAJA 86 AGOTADO]: ${clean}`, true);
+                dispatchMessagePayload(`⛔ [BAJA 86 AGOTADO]: ${clean}`, true, 'ALL');
             }
             close86Modal();
         }
@@ -2720,7 +2737,7 @@
             const removed = stock86Items[idx];
             stock86Items.splice(idx, 1);
             saveAndBroadcast86();
-            if (removed) dispatchMessagePayload(`✅ [REPUESTO EN CARTA]: ${removed}`, false);
+            if (removed) dispatchMessagePayload(`✅ [REPUESTO EN CARTA]: ${removed}`, false, 'ALL');
         }
         function saveAndBroadcast86() {
             localStorage.setItem('gm_stock_86', JSON.stringify(stock86Items));
@@ -3083,6 +3100,7 @@
             showUrgentOverlay({
                 id: 'test-' + Date.now(),
                 sender: currentRole === 'ROOM_SERVICE' ? 'COCINA' : (currentRole === 'COCINA' ? 'ROOM_SERVICE' : 'COCINA'),
+                target_role: currentRole,
                 message: `‹${currentStaffName}› Prueba de Aviso Prioritario en Fondo Rojo`,
                 is_urgent: true
             });
@@ -3090,6 +3108,9 @@
 
         function showUrgentOverlay(msgObj) {
             if (msgObj && silencedUrgentIds.has(String(msgObj.id))) return;
+            // Defensa en profundidad: la sirena solo suena en el terminal
+            // destinatario, aunque otro camino intente mostrarla.
+            if (!msgObj || !isDirectedToMe(msgObj)) return;
             activeUrgentMsgId = msgObj.id;
             const { dept, staff, cleanMsg } = parseSenderIdentity(msgObj.sender, msgObj.message);
             document.getElementById('urgentSenderTitle').textContent = `${staff.toUpperCase()} · ${dept}`;
@@ -3153,7 +3174,7 @@
                 realtimeChannel.send({
                     type: 'broadcast',
                     event: 'urgent_ack',
-                    payload: { id: msgId, ackBy: ackAuthor, reply: customReplyText }
+                    payload: { id: msgId, ackBy: ackAuthor, ack_role: currentRole, reply: customReplyText }
                 });
             }
             if (msgId) {
@@ -3252,7 +3273,7 @@
             }
 
             const { dept, staff, cleanMsg, target } = parseSenderIdentity(msgObj.sender, msgObj.message);
-            const effectiveTarget = ROLE_LABELS[msgObj.target_role] ? msgObj.target_role : target;
+            const effectiveTarget = (ROLE_LABELS[msgObj.target_role] || msgObj.target_role === 'ALL') ? msgObj.target_role : target;
             const isMine = dept === currentRole;
             const timeFormatted = createdDate.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
             const rClass = roleClass(dept);
@@ -3287,7 +3308,7 @@
                     <div id="msg-card-${msgObj.id}" class="msg-card ${msgObj.is_urgent ? 'urgent-msg' : ''} ${msgObj.acknowledged ? 'acknowledged-card' : ''}">
                         <div>
                             ${msgObj.is_urgent ? '<span class="urgent-inline-pill">PRIORITARIO</span>' : ''}
-                            ${effectiveTarget ? `<span class="target-pill">🛎️ PARA ${escapeHtml(roleLabel(effectiveTarget).toUpperCase())}</span>` : ''}
+                            ${effectiveTarget ? `<span class="target-pill">${effectiveTarget === 'ALL' ? '🌐 PARA TODOS' : '🛎️ PARA ' + escapeHtml(roleLabel(effectiveTarget).toUpperCase())}</span>` : ''}
                             <span>${formatMessageWithTableHighlight(cleanMsg)}</span>
                         </div>
                         <div class="msg-footer-row">
@@ -3346,7 +3367,12 @@
         async function dispatchMessagePayload(text, isUrgent, targetRole = null) {
             ensureAudioContext();
             const tempId = Date.now();
-            const targetMarker = ROLE_LABELS[targetRole] ? `[PARA:${targetRole}] ` : '';
+            // Todo prioritario sale con destinatario explícito. Sin él, la
+            // ruta por defecto es Sala→Cocina, Cocina→Sala y
+            // Room Service→Cocina; nunca «todos» por accidente.
+            const explicitTarget = (ROLE_LABELS[targetRole] || targetRole === 'ALL') ? targetRole : null;
+            const effectiveTarget = explicitTarget || (isUrgent ? defaultAlertTarget(currentRole) : null);
+            const targetMarker = effectiveTarget ? `[PARA:${effectiveTarget}] ` : '';
             const taggedMessage = `${targetMarker}‹${currentStaffName}› ${text}`;
 
             const payload = {
@@ -3354,13 +3380,13 @@
                 sender: currentRole,
                 message: taggedMessage,
                 is_urgent: Boolean(isUrgent),
-                target_role: ROLE_LABELS[targetRole] ? targetRole : null,
+                target_role: effectiveTarget,
                 acknowledged: false,
                 created_at: new Date().toISOString()
             };
 
             appendMessageToStream(payload, false);
-            if (isUrgent) { playNormalNotificationSound(); sendMarinaPush(targetRole, '🚨 Marina Chat · ' + roleLabel(currentRole), text); }
+            if (isUrgent) { playNormalNotificationSound(); sendMarinaPush(effectiveTarget, '🚨 Marina Chat · ' + roleLabel(currentRole), text); }
 
             if (realtimeChannel) {
                 realtimeChannel.send({ type: 'broadcast', event: 'new_service_msg', payload });
@@ -3412,8 +3438,11 @@
                 })
                 .on('broadcast', { event: 'urgent_ack' }, ({ payload }) => {
                     if (payload && payload.id) {
+                        const row = document.getElementById(`msg-row-${payload.id}`);
                         markBubbleAcknowledged(payload.id, payload.ackBy, payload.reply || '');
-                        playNormalNotificationSound();
+                        // El «oído» solo suena en el terminal que envió el
+                        // aviso, no en el tercer terminal.
+                        if (row && row.dataset.sender === currentRole) playNormalNotificationSound();
                     }
                 })
                 .on('broadcast', { event: 'sync_86_list' }, ({ payload }) => {
@@ -3735,7 +3764,7 @@
         });
 
         async function sendMarinaPush(targetRole, title, body) {
-            const targetLabel = targetRole ? roleLabel(targetRole) : 'todos';
+            const targetLabel = targetRole === 'ALL' ? 'todos' : (targetRole ? roleLabel(targetRole) : 'todos');
             await marinaPushStatus('📤 Enviando push a ' + targetLabel + '…');
             // id único por aviso (tag/topic únicos: ningún aviso colapsa otro)
             const pushId = (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2));
@@ -3745,7 +3774,11 @@
             // (aunque sea 0 dispositivos) no se duplica el envío.
             for (let attempt = 1; attempt <= 3; attempt++) {
                 try {
-                    const res = await db.functions.invoke('marina-push', { body: { action: 'send', id: pushId, target_role: targetRole || null, sender_role: currentRole, title, body } });
+                    // ALL viaja como target_all + target_role null para que
+                    // también lo entienda la función ya desplegada (envía a
+                    // todos menos al rol emisor). Un rol concreto viaja tal
+                    // cual y solo reciben las suscripciones de ese terminal.
+                    const res = await db.functions.invoke('marina-push', { body: { action: 'send', id: pushId, target_role: targetRole === 'ALL' ? null : (targetRole || null), target_all: targetRole === 'ALL', sender_role: currentRole, title, body } });
                     data = res.data; error = res.error;
                 } catch (e) { data = null; error = e; }
                 if (!error && data && typeof data.sent === 'number') break;
