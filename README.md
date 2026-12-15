@@ -13,3 +13,5 @@ App PWA independent a l'arrel del subdomini (manifest scope `/`, service worker 
    - Proxy: si és Cloudflare, **DNS only** (núvol gris) fins que GitHub verifiqui el domini i emeti el certificat.
 3. Espera la propagació (minuts a unes hores) i obre https://marina.bittowns.net a Chrome mòbil → Instal·lar aplicació. Ara és una app pròpia, no una drecera de Bit-Towns.
 4. Push: obre l'app instal·lada, tria terminal (Room Service) i toca «Activar avisos push» per registrar la subscripció al nou origen. La taula, la Edge Function `marina-push` i les claus VAPID de Supabase ja existeixen; no cal SQL nou. Opcional: redesplegar la Edge Function amb la còpia de `supabase/functions/marina-push/index.ts` perquè l'URL de la notificació apunti al subdomini (sense redesplegar, l'URL antiga redirigeix igualment).
+
+<!-- Pages rebuild trigger: 2026-12-15 23:05 CET -->
