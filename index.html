@@ -822,6 +822,66 @@
         .msg-dept-pill.cocina { background: var(--neon-orange-soft); color: var(--neon-orange); border: 1px solid rgba(255, 123, 41, 0.4); }
         .msg-dept-pill.room { background: var(--gold-soft); color: var(--gold-light); border: 1px solid rgba(229, 193, 123, 0.5); }
         .msg-avatar.room { border: 1px solid rgba(229, 193, 123, 0.55); background: rgba(229, 193, 123, 0.12); }
+
+        /* ============ AVATARES ANIMADOS NEÓN CYBERPUNK ============ */
+        @property --avatar-spin { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
+        .msg-avatar { position: relative; --avatar-glow: 0, 229, 255; }
+        .msg-avatar.cocina { --avatar-glow: 255, 123, 41; }
+        .msg-avatar.room { --avatar-glow: 229, 193, 123; }
+        .msg-avatar.sala { animation: avatarBreathSala 3.6s ease-in-out infinite; }
+        .msg-avatar.cocina { animation: avatarBreathCocina 3.6s ease-in-out infinite; }
+        .msg-avatar.room { animation: avatarBreathRoom 3.6s ease-in-out infinite; }
+        @keyframes avatarBreathSala {
+            0%, 100% { box-shadow: 0 4px 14px rgba(0, 229, 255, 0.22); }
+            50% { box-shadow: 0 0 15px rgba(0, 229, 255, 0.5), 0 4px 18px rgba(0, 229, 255, 0.35); }
+        }
+        @keyframes avatarBreathCocina {
+            0%, 100% { box-shadow: 0 4px 14px rgba(255, 123, 41, 0.22); }
+            50% { box-shadow: 0 0 15px rgba(255, 123, 41, 0.5), 0 4px 18px rgba(255, 42, 95, 0.3); }
+        }
+        @keyframes avatarBreathRoom {
+            0%, 100% { box-shadow: 0 4px 14px rgba(229, 193, 123, 0.2); }
+            50% { box-shadow: 0 0 15px rgba(229, 193, 123, 0.5), 0 4px 18px rgba(229, 193, 123, 0.32); }
+        }
+        .msg-avatar::before {
+            content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px;
+            background: conic-gradient(from var(--avatar-spin), transparent 0deg, rgba(var(--avatar-glow), 0.95) 45deg, transparent 95deg, transparent 180deg, rgba(var(--avatar-glow), 0.55) 225deg, transparent 275deg);
+            -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+            -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+            mask-composite: exclude; animation: avatarRingSpin 5.5s linear infinite; pointer-events: none; z-index: 2;
+        }
+        @keyframes avatarRingSpin { to { --avatar-spin: 360deg; } }
+        .msg-avatar::after {
+            content: ''; position: absolute; top: -10%; bottom: -10%; width: 38%; left: -65%;
+            background: linear-gradient(105deg, transparent, rgba(255, 255, 255, 0.20), transparent);
+            transform: skewX(-18deg); animation: avatarShine 4.8s ease-in-out infinite; pointer-events: none; z-index: 2;
+        }
+        @keyframes avatarShine { 0% { left: -65%; } 38% { left: 135%; } 100% { left: 135%; } }
+        .msg-avatar svg, .gm-crest svg, .dept-mini-svg svg { animation: avatarSvgBreath 3.6s ease-in-out infinite; transform-origin: 50% 62%; }
+        @keyframes avatarSvgBreath { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.045); } }
+        .av-halo { transform-box: fill-box; transform-origin: center; animation: avHaloPulse 3.6s ease-in-out infinite; }
+        @keyframes avHaloPulse { 0%, 100% { transform: scale(0.92); opacity: 0.16; } 50% { transform: scale(1.09); opacity: 0.5; } }
+        .av-visor { animation: avVisorPulse 2.4s ease-in-out infinite; }
+        .av-glint { animation: avVisorPulse 3.1s ease-in-out infinite; }
+        @keyframes avVisorPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+        .av-flame { transform-box: fill-box; transform-origin: 50% 100%; animation: avFlameFlicker 1.5s ease-in-out infinite; }
+        @keyframes avFlameFlicker { 0%, 100% { transform: scale(1, 1); } 30% { transform: scale(1.06, 1.13); } 60% { transform: scale(0.96, 1.04); } }
+        .gm-crest { animation: avatarBreathCrest 3.6s ease-in-out infinite; }
+        @keyframes avatarBreathCrest {
+            0%, 100% { box-shadow: 0 4px 16px rgba(var(--avatar-glow, 0, 229, 255), 0.2); }
+            50% { box-shadow: 0 0 16px rgba(var(--avatar-glow, 0, 229, 255), 0.5), 0 4px 20px rgba(var(--avatar-glow, 0, 229, 255), 0.32); }
+        }
+        .staff-avatar-mini { animation: staffMiniPulse 3.2s ease-in-out infinite; }
+        @keyframes staffMiniPulse {
+            0%, 100% { box-shadow: 0 0 0 rgba(229, 193, 123, 0); }
+            50% { box-shadow: 0 0 10px rgba(229, 193, 123, 0.6); }
+        }
+        .dept-mini-svg { box-shadow: inset 0 0 6px rgba(0, 0, 0, 0.45), 0 0 5px rgba(0, 229, 255, 0.18); }
+        @media (prefers-reduced-motion: reduce) {
+            .msg-avatar, .msg-avatar::before, .msg-avatar::after, .gm-crest, .staff-avatar-mini,
+            .msg-avatar svg, .gm-crest svg, .dept-mini-svg svg,
+            .av-halo, .av-visor, .av-glint, .av-flame { animation: none !important; }
+        }
         .target-pill { display:inline-block; background:rgba(229,193,123,.18); color:var(--gold-light); border:1px solid rgba(229,193,123,.55); border-radius:99px; padding:2px 8px; font-size:.62rem; font-weight:800; letter-spacing:.5px; margin-right:6px; }
         .btn-room-priority { display:none; width:100%; margin:0 0 9px 0; padding:14px 16px; border-radius:13px; border:2px solid #fff; background:linear-gradient(135deg,#ff2a5f,#ff7b29); color:#fff; font-family:'Space Grotesk',sans-serif; font-size:.95rem; font-weight:900; letter-spacing:.4px; cursor:pointer; box-shadow:0 6px 22px rgba(255,42,95,.45); animation:urgentGlow 1.4s infinite; }
         .btn-room-priority.visible { display:block; }
@@ -1783,12 +1843,13 @@
                 <polygon points="24,44 32,48 24,52" fill="#e5c17b"/>
                 <polygon points="40,44 32,48 40,52" fill="#e5c17b"/>
                 <circle cx="32" cy="48" r="2.2" fill="#00e5ff"/>
+                <circle class="av-halo" cx="32" cy="28" r="15.5" fill="none" stroke="#00e5ff" stroke-width="1.2" opacity="0.3"/>
                 <circle cx="32" cy="28" r="13" fill="#ffdfc4"/>
                 <path d="M19 26c0-9 6-15 14-15 7 0 12 4 12 12-4-4-10-5-16-4-4 1-7 3-10 7z" fill="#1e293b"/>
                 <rect x="20" y="23" width="24" height="6.8" rx="3.4" fill="#070913" stroke="#00e5ff" stroke-width="1.8"/>
-                <line x1="24" y1="26.4" x2="40" y2="26.4" stroke="#10e898" stroke-width="1.8" stroke-linecap="round"/>
+                <line class="av-visor" x1="24" y1="26.4" x2="40" y2="26.4" stroke="#10e898" stroke-width="1.8" stroke-linecap="round"/>
                 <path d="M28 34c2 1.8 6 1.8 8 0" fill="none" stroke="#1e293b" stroke-width="1.8" stroke-linecap="round"/>
-                <path d="M47 45h12l-6 7z M53 52v7 M49 59h8" fill="#00e5ff" stroke="#00e5ff" stroke-width="1.4"/>
+                <path class="av-glint" d="M47 45h12l-6 7z M53 52v7 M49 59h8" fill="#00e5ff" stroke="#00e5ff" stroke-width="1.4"/>
             </svg>
         `;
 
@@ -1800,24 +1861,26 @@
                 <circle cx="36" cy="52" r="1.6" fill="#e5c17b"/>
                 <circle cx="28" cy="58" r="1.6" fill="#e5c17b"/>
                 <circle cx="36" cy="58" r="1.6" fill="#e5c17b"/>
+                <circle class="av-halo" cx="32" cy="33" r="14.5" fill="none" stroke="#ff7b29" stroke-width="1.2" opacity="0.3"/>
                 <circle cx="32" cy="33" r="12" fill="#ffdfc4"/>
                 <path d="M20 24c-4 0-7-3-7-7 0-4 3-7 7-7 2-4 7-7 12-7s10 3 12 7c4 0 7 3 7 7 0 4-3 7-7 7v4H20z" fill="#ffffff" stroke="#ff7b29" stroke-width="1.8"/>
                 <line x1="20" y1="25" x2="44" y2="25" stroke="#e5c17b" stroke-width="2.2"/>
                 <rect x="21" y="29" width="22" height="6.2" rx="3" fill="#0b0f21" stroke="#ff7b29" stroke-width="1.8"/>
-                <line x1="25" y1="32.1" x2="39" y2="32.1" stroke="#ffd644" stroke-width="1.8" stroke-linecap="round"/>
+                <line class="av-visor" x1="25" y1="32.1" x2="39" y2="32.1" stroke="#ffd644" stroke-width="1.8" stroke-linecap="round"/>
                 <path d="M28 39c2 1.6 6 1.6 8 0" fill="none" stroke="#1e293b" stroke-width="1.8" stroke-linecap="round"/>
-                <path d="M52 57c-3 0-5-2.5-5-5.5 0-3 3-5 4-8 1.5 2 2 3.5 2 5 1-1 1.5-2 1.5-3.5 2 2 3 4.5 3 6.5 0 3-2 5.5-5.5 5.5z" fill="#ffd644" stroke="#ff2a5f" stroke-width="1.2"/>
+                <path class="av-flame" d="M52 57c-3 0-5-2.5-5-5.5 0-3 3-5 4-8 1.5 2 2 3.5 2 5 1-1 1.5-2 1.5-3.5 2 2 3 4.5 3 6.5 0 3-2 5.5-5.5 5.5z" fill="#ffd644" stroke="#ff2a5f" stroke-width="1.2"/>
             </svg>
         `;
 
         const AVATAR_ROOM_SVG = `
             <svg viewBox="0 0 64 64" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
                 <rect width="64" height="64" rx="12" fill="rgba(229,193,123,0.16)"/>
-                <circle cx="32" cy="14" r="3" fill="#e5c17b"/>
+                <circle class="av-halo" cx="32" cy="40" r="20" fill="none" stroke="#e5c17b" stroke-width="1.2" opacity="0.3"/>
+                <circle class="av-glint" cx="32" cy="14" r="3" fill="#e5c17b"/>
                 <path d="M14 42a18 18 0 0 1 36 0z" fill="#f8e7c1" stroke="#e5c17b" stroke-width="2.4"/>
-                <path d="M20 34a12 12 0 0 1 8-7" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>
+                <path class="av-glint" d="M20 34a12 12 0 0 1 8-7" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>
                 <rect x="9" y="42" width="46" height="5" rx="2.5" fill="#e5c17b"/>
-                <rect x="24" y="50" width="16" height="4" rx="2" fill="#00e5ff"/>
+                <rect class="av-visor" x="24" y="50" width="16" height="4" rx="2" fill="#00e5ff"/>
             </svg>
         `;
         const ROLE_LABELS = { SALA: 'Sala', COCINA: 'Cocina', ROOM_SERVICE: 'Room Service' };
@@ -2580,6 +2643,7 @@
             crest.innerHTML = roleAvatar(role);
             if (dot) crest.appendChild(dot);
             crest.style.borderColor = role === 'COCINA' ? 'var(--neon-orange)' : (role === 'ROOM_SERVICE' ? 'var(--gold)' : 'var(--neon-cyan)');
+            crest.style.setProperty('--avatar-glow', role === 'COCINA' ? '255, 123, 41' : (role === 'ROOM_SERVICE' ? '229, 193, 123' : '0, 229, 255'));
 
             syncStaffPillUI();
             renderQuickActions();
