@@ -3033,15 +3033,16 @@
                 const now = audioCtx.currentTime;
                 if (currentRole === 'ROOM_SERVICE') {
                     // Room Service está con clientes: campana de servicio amable
-                    // (seno + armónico suave, ataque blando), audible pero sin
-                    // barrido de alarma. Cocina y Sala conservan la sirena.
-                    [[1567.98, 0.34], [2093.00, 0.10]].forEach(([freq, vol]) => {
+                    // pero con presencia (seno + armónicos, ataque algo más
+                    // marcado), audible sobre el ruido de sala sin barrido de
+                    // alarma. Cocina y Sala conservan la sirena.
+                    [[1567.98, 0.52], [2093.00, 0.18], [3135.96, 0.07]].forEach(([freq, vol]) => {
                         const osc = audioCtx.createOscillator();
                         const gain = audioCtx.createGain();
                         osc.type = 'sine';
                         osc.frequency.setValueAtTime(freq, now);
                         gain.gain.setValueAtTime(0.0001, now);
-                        gain.gain.exponentialRampToValueAtTime(vol, now + 0.02);
+                        gain.gain.exponentialRampToValueAtTime(vol, now + 0.012);
                         gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.9);
                         osc.connect(gain);
                         gain.connect(audioCtx.destination);
@@ -3069,7 +3070,7 @@
             if (sirenInterval) clearInterval(sirenInterval);
             const b = document.getElementById('stopAlarmBtn'); if (b) b.classList.add('show');
             playUrgentSirenBurst();
-            sirenInterval = setInterval(playUrgentSirenBurst, currentRole === 'ROOM_SERVICE' ? 1150 : 550);
+            sirenInterval = setInterval(playUrgentSirenBurst, currentRole === 'ROOM_SERVICE' ? 1050 : 550);
         }
         function stopContinuousUrgentSiren() {
             if (sirenInterval) { clearInterval(sirenInterval); sirenInterval = null; }
