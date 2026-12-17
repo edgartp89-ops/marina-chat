@@ -906,6 +906,10 @@
         .btn-room-priority:active { transform:scale(.985); }
         .btn-push-enable { display:block; width:100%; margin:0 0 8px 0; padding:10px 14px; border-radius:12px; border:2px solid var(--neon-cyan); background:linear-gradient(135deg,#0d3b4c,#112233); color:#dff9ff; font-family:'Space Grotesk',sans-serif; font-size:.88rem; font-weight:800; letter-spacing:.3px; cursor:pointer; }
         .btn-push-enable:active { transform:scale(.985); }
+        /* En escritorio el contenedor de estados no altera el flujo: los
+           botones se comportan como si no existiera. En móvil (<=768px)
+           se convierte en una fila de chips compactos. */
+        .status-chips-row { display: contents; }
         .msg-time { font-family: 'JetBrains Mono', monospace; font-size: 0.62rem; color: var(--text-soft); }
 
         .msg-card {
@@ -1578,6 +1582,104 @@
                 justify-content: center;
             }
         }
+        /* =================================================================
+           MÓVIL DE TRABAJO (<= 768px) — corrección hecha con la captura real
+           del 17/12/2026 delante: cabecera fina de dos filas compactas,
+           estados en chips de una sola fila, nada de decoración flotante
+           sobre los controles y compositor tipo WhatsApp con el campo de
+           escritura como protagonista. Este bloque va el último a propósito:
+           corrige los bloques móviles anteriores. Solo móvil.
+           ================================================================= */
+        @media (max-width: 768px) {
+            /* Decoración de temporada: fuera la capa flotante en móvil.
+               La guirnalda se queda en la cabecera; nada cae sobre el
+               compositor, los botones ni los mensajes. */
+            #seasonalLayer { display: none !important; }
+            #seasonalCornerArt { display: none !important; }
+
+            /* Cabecera fina: fila 1 marca + acciones, fila 2 identidad. */
+            .gm-topbar {
+                display: flex; flex-wrap: wrap; align-items: center;
+                margin: 6px 6px 0; padding: 6px 8px; gap: 6px; border-radius: 14px;
+            }
+            .gm-brand { flex: 1 1 auto; min-width: 0; gap: 8px; }
+            .gm-crest { width: 34px; height: 34px; flex: 0 0 34px; border-radius: 10px; }
+            .gm-main-title { font-size: 0.98rem; }
+            .gm-top-right { flex: 0 0 auto; gap: 4px; }
+            .gm-top-right .icon-btn { min-width: 40px; min-height: 40px; padding: 6px; }
+            #ttsToggleBtn { display: none; }
+
+            /* Terminales + persona: una fila de chips con scroll horizontal,
+               ningún control cortado a la derecha. */
+            .identity-bar {
+                flex: 1 1 100%; order: 3; display: flex; align-items: center;
+                gap: 6px; width: 100%; overflow-x: auto; overflow-y: hidden;
+                scrollbar-width: none; -webkit-overflow-scrolling: touch;
+            }
+            .identity-bar::-webkit-scrollbar { display: none; }
+            .dept-switcher { display: flex; flex: 0 0 auto; gap: 3px; padding: 3px; }
+            .dept-btn { flex: 0 0 auto; min-height: 38px; padding: 5px 9px 5px 6px; font-size: 0.7rem; gap: 4px; }
+            .dept-mini-svg { width: 20px; height: 20px; flex: 0 0 20px; }
+            .staff-selector-pill { flex: 0 0 auto; min-height: 38px; max-width: 118px; padding: 4px 9px 4px 4px; font-size: 0.72rem; }
+            .staff-avatar-mini { width: 24px; height: 24px; flex: 0 0 24px; }
+
+            /* Pestañas Chat Pase / Tablón compactas. */
+            .mobile-view-tabs { margin: 6px 6px 0; padding: 3px; gap: 4px; border-radius: 11px; }
+            .m-tab { min-height: 40px; padding: 6px 8px; font-size: 0.82rem; border-radius: 8px; }
+
+            /* Filtros en una fila compacta con scroll horizontal. */
+            .chat-subfilter-bar { padding: 5px 6px; gap: 6px; }
+            .filter-group { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+            .filter-group::-webkit-scrollbar { display: none; }
+            .flt-btn { min-height: 36px; padding: 6px 10px; font-size: 0.76rem; }
+
+            /* Estados (push, terminal fijo, bloqueo, instalar) en chips
+               pequeños de una sola fila con scroll: la información sigue
+               ahí, pero ya no son tres tarjetas gigantes. */
+            .status-chips-row {
+                display: flex; gap: 6px; overflow-x: auto; overflow-y: hidden;
+                padding-bottom: 6px; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+            }
+            .status-chips-row::-webkit-scrollbar { display: none; }
+            .status-chips-row .btn-push-enable {
+                flex: 0 0 auto; width: auto; max-width: 56vw; margin: 0;
+                min-height: 30px; padding: 5px 10px; font-size: 0.7rem; font-weight: 700;
+                border-width: 1px; border-radius: 999px; white-space: nowrap;
+                overflow: hidden; text-overflow: ellipsis; letter-spacing: 0;
+            }
+            .btn-room-priority { min-height: 44px; margin: 0 0 6px 0; padding: 9px 12px; font-size: 0.85rem; border-radius: 11px; }
+
+            /* Compositor tipo WhatsApp: una fila flex, el campo manda.
+               Destino = botón redondo solo con 📍; enviar = botón redondo
+               solo con ➤; urgente = botón redondo. Nada de grid que
+               colapse el textarea a una columna vertical. */
+            .composer-dock { padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px)); }
+            .composer-inner {
+                display: flex; flex-direction: row; align-items: flex-end;
+                gap: 5px; padding: 5px; border-radius: 26px;
+            }
+            .composer-inner .btn-table-pad-trigger {
+                display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center;
+                width: 40px; min-width: 40px; max-width: 40px; height: 44px; min-height: 44px;
+                padding: 0; border-radius: 50%; font-size: 0; overflow: hidden;
+            }
+            .composer-inner .btn-table-pad-trigger::before { content: '📍'; font-size: 1.02rem; line-height: 1; }
+            .composer-inner .input-pill-box { flex: 1 1 auto; min-width: 0; min-height: 44px; align-items: center; border-radius: 22px; }
+            .composer-inner textarea.chat-input-box { flex: 1 1 auto; min-width: 0; width: 100%; max-height: 110px; padding: 10px 4px 10px 10px; font-size: 16px; }
+            .composer-inner .btn-mic-dictate { flex: 0 0 32px; width: 32px; height: 44px; min-height: 44px; }
+            .composer-inner .btn-send-normal {
+                flex: 0 0 auto; width: 44px; min-width: 44px; height: 44px; min-height: 44px;
+                padding: 0; border-radius: 50%; font-size: 0;
+                display: inline-flex; align-items: center; justify-content: center;
+            }
+            .composer-inner .btn-send-normal::after { content: '➤'; font-size: 1.02rem; line-height: 1; }
+            .composer-inner .btn-send-urgent { flex: 0 0 auto; width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 50%; font-size: 1.05rem; }
+
+            /* Botón de bajar al final: pequeño y sobre el área de mensajes,
+               justo encima del compositor, no sobre los estados. */
+            .scroll-down-btn { width: 40px; height: 40px; right: 12px; bottom: 118px; font-size: 1rem; }
+            .scroll-down-badge { min-width: 18px; height: 18px; font-size: 0.58rem; top: -4px; left: -4px; }
+        }
     </style>
 </head>
 <body>
@@ -1862,17 +1964,19 @@
 
             <!-- COMPOSITOR FULL-WIDTH -->
             <footer class="composer-dock">
+                <div class="status-chips-row">
                 <button type="button" id="installAppBtn" class="btn-push-enable" style="display:none;border-color:var(--gold);color:var(--gold-light)" onclick="installMarinaApp()">📲 Instalar Marina Chat como app</button>
                 <button type="button" id="pushEnableBtn" class="btn-push-enable" onclick="enableMarinaPush()">🔔 Activar avisos push en este móvil</button>
                 <button type="button" id="terminalModeBtn" class="btn-push-enable" style="border-color:var(--gold);color:var(--gold-light)" onclick="toggleMarinaTerminalMode()">🖥️ Modo terminal fijo: pantalla encendida y bloqueada a toques</button>
                 <button type="button" id="touchLockBtn" class="btn-push-enable" style="display:none;border-color:#fff;color:#fff" onclick="lockMarinaTouch()">🔒 Bloquear pantalla (sin toques accidentales)</button>
+                </div>
                 <button type="button" id="roomPriorityBtn" class="btn-room-priority" onclick="sendRoomServicePriority()">
                     🛎️ PRIORITARIO ROOM SERVICE · Platos en pase
                 </button>
                 <div class="composer-inner">
                     <select id="tableSelector" class="table-selector" onchange="syncTablePadButtonLabel()"></select>
 
-                    <button type="button" id="mobileTableTrigger" class="btn-table-pad-trigger" onclick="openTablePad()">
+                    <button type="button" id="mobileTableTrigger" class="btn-table-pad-trigger" onclick="openTablePad()" aria-label="Elegir mesa o zona" title="Elegir mesa o zona">
                         📍 General
                     </button>
 
