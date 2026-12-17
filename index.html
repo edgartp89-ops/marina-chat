@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
     <title>Marina Chat • Bit-Chat-Bar</title>
     <link rel="icon" type="image/svg+xml" href="icon.svg">
     <meta name="application-name" content="Marina Chat">
@@ -992,6 +992,16 @@
             border-color: var(--neon-cyan);
         }
 
+        /* Textarea del compositor: crece con el texto hasta un máximo */
+        textarea.chat-input-box {
+            resize: none;
+            overflow-y: auto;
+            line-height: 1.35;
+            max-height: 132px;
+        }
+        /* Botón flotante para bajar al final: oculto en escritorio */
+        .scroll-down-btn { display: none; }
+
         /* -----------------------------------------------------------------
            COMPOSITOR FULL-WIDTH
            ----------------------------------------------------------------- */
@@ -1480,6 +1490,76 @@
             .btn-ack-urgent { min-height:58px; width:100%; }
             .seasonal-corner-art { display:none; }
         }
+        /* =================================================================
+           MÓVIL TIPO WHATSAPP (<= 768px): altura real con el teclado abierto
+           (visualViewport), compositor siempre accesible con el pulgar,
+           una sola zona de scroll vertical y objetivos táctiles >= 44px.
+           Todo encapsulado en esta media query: el escritorio no cambia.
+           ================================================================= */
+        @media (max-width: 768px) {
+            html, body { height: var(--app-h, 100dvh); }
+            body { width: 100%; overflow: hidden; overscroll-behavior: none; }
+            .gm-workspace { overflow: hidden; }
+            .panel-chat-center { min-height: 0; }
+            .chat-stream-container {
+                overscroll-behavior: contain;
+                touch-action: pan-y;
+                -webkit-overflow-scrolling: touch;
+            }
+            .composer-dock {
+                position: sticky;
+                bottom: 0;
+                z-index: 20;
+                box-shadow: 0 -8px 22px rgba(0, 0, 0, 0.38);
+            }
+            .composer-inner { align-items: flex-end; border-radius: 24px; }
+            .input-pill-box { align-items: flex-end; min-height: 52px; }
+            textarea.chat-input-box { max-height: 120px; padding: 12px 10px; }
+            .btn-mic-dictate { width: 44px; min-height: 52px; }
+            .btn-send-normal { min-width: 56px; min-height: 52px; border-radius: 999px; padding: 10px 15px; }
+            .btn-send-urgent { min-width: 52px; min-height: 52px; border-radius: 50%; padding: 0; }
+            .btn-table-pad-trigger { min-height: 52px; }
+            .flt-btn { min-height: 44px; }
+            .gm-top-right .icon-btn { min-width: 44px; min-height: 44px; }
+            .bqr-btn { min-height: 44px; padding: 10px 13px; }
+            .msg-bubble-row { max-width: 94%; }
+            .msg-card { border-radius: 18px; }
+            .scroll-down-btn {
+                display: none;
+                position: absolute;
+                right: 14px;
+                bottom: 118px;
+                z-index: 25;
+                width: 48px;
+                height: 48px;
+                border-radius: 50%;
+                border: 1px solid rgba(0, 229, 255, 0.55);
+                background: rgba(10, 16, 34, 0.92);
+                color: var(--neon-cyan);
+                font-size: 1.15rem;
+                cursor: pointer;
+                align-items: center;
+                justify-content: center;
+                box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5), 0 0 14px rgba(0, 229, 255, 0.25);
+            }
+            .scroll-down-btn.visible { display: flex; }
+            .scroll-down-badge {
+                position: absolute;
+                top: -5px;
+                left: -5px;
+                min-width: 20px;
+                height: 20px;
+                padding: 0 5px;
+                border-radius: 99px;
+                background: var(--neon-crimson);
+                color: #fff;
+                font-family: 'JetBrains Mono', monospace;
+                font-size: 0.62rem;
+                font-weight: 800;
+                align-items: center;
+                justify-content: center;
+            }
+        }
     </style>
 </head>
 <body>
@@ -1753,6 +1833,12 @@
                 <div class="chat-stream-inner" id="chatStreamInner"></div>
             </main>
 
+            <!-- Botón flotante para bajar al final (patrón WhatsApp, solo móvil) -->
+            <button type="button" id="scrollDownBtn" class="scroll-down-btn" onclick="scrollChatToBottom(true)" aria-label="Ir al último mensaje" title="Ir al último mensaje">
+                <span aria-hidden="true">⬇</span>
+                <span id="scrollDownBadge" class="scroll-down-badge" style="display:none;">0</span>
+            </button>
+
             <!-- Ilustración neón de temporada en la esquina inferior derecha del chat -->
             <div id="seasonalCornerArt" class="seasonal-corner-art" aria-hidden="true"></div>
 
@@ -1773,7 +1859,7 @@
                     </button>
 
                     <div class="input-pill-box">
-                        <input type="text" id="chatMessageInput" class="chat-input-box" placeholder="Escribe un mensaje..." autocomplete="off" />
+                        <textarea id="chatMessageInput" class="chat-input-box" placeholder="Escribe un mensaje..." autocomplete="off" rows="1" enterkeyhint="send"></textarea>
                         <button type="button" id="micDictateBtn" class="btn-mic-dictate" onclick="toggleVoiceDictation()" title="Dictar por voz">
                             🎤
                         </button>
@@ -3405,9 +3491,18 @@
                 </div>
             `;
 
+            // Patrón WhatsApp: solo auto-bajamos si el usuario ya estaba abajo
+            // (o el mensaje es suyo). Si está leyendo historial, le avisamos
+            // con el botón flotante en vez de arrancarle la lectura.
+            const wasNearBottom = (scrollWrap.scrollHeight - scrollWrap.scrollTop - scrollWrap.clientHeight) < 160;
             inner.appendChild(row);
             applyStreamFilter();
-            scrollWrap.scrollTop = scrollWrap.scrollHeight;
+            if (wasNearBottom || isMine) {
+                scrollWrap.scrollTop = scrollWrap.scrollHeight;
+                hideScrollDownBtn();
+            } else {
+                showScrollDownBtn(true);
+            }
 
             if (playSound) {
                 if (msgObj.is_urgent && !isMine && isDirectedToMe(msgObj)) {
@@ -3444,6 +3539,7 @@
 
             const finalMessage = tableSel.value ? `${tableSel.value} ${rawText}` : rawText;
             input.value = '';
+            input.style.height = 'auto';
 
             await dispatchMessagePayload(finalMessage, isUrgent);
         }
@@ -3935,8 +4031,82 @@
             return String(text).replace(/[&<>"']/g, m => map[m]);
         }
 
+
+        // =====================================================================
+        // EXPERIENCIA MÓVIL TIPO WHATSAPP: altura real con el teclado abierto
+        // (visualViewport), compositor que crece con el texto y botón flotante
+        // para bajar al final. No toca la lógica de mensajes, alarmas ni sonidos.
+        // =====================================================================
+        const chatStreamEl = document.getElementById('chatStreamContainer');
+        const chatInputEl = document.getElementById('chatMessageInput');
+        let pendingBelowCount = 0;
+
+        function marinaIsNearBottom() {
+            if (!chatStreamEl) return true;
+            return (chatStreamEl.scrollHeight - chatStreamEl.scrollTop - chatStreamEl.clientHeight) < 160;
+        }
+        function showScrollDownBtn(countAsNew) {
+            const btn = document.getElementById('scrollDownBtn');
+            if (!btn) return;
+            if (countAsNew) {
+                pendingBelowCount++;
+                const badge = document.getElementById('scrollDownBadge');
+                if (badge) {
+                    badge.textContent = pendingBelowCount > 9 ? '9+' : String(pendingBelowCount);
+                    badge.style.display = 'flex';
+                }
+            }
+            btn.classList.add('visible');
+        }
+        function hideScrollDownBtn() {
+            const btn = document.getElementById('scrollDownBtn');
+            if (!btn) return;
+            pendingBelowCount = 0;
+            const badge = document.getElementById('scrollDownBadge');
+            if (badge) badge.style.display = 'none';
+            btn.classList.remove('visible');
+        }
+        function scrollChatToBottom(smooth) {
+            if (!chatStreamEl) return;
+            if (smooth && chatStreamEl.scrollTo) {
+                chatStreamEl.scrollTo({ top: chatStreamEl.scrollHeight, behavior: 'smooth' });
+            } else {
+                chatStreamEl.scrollTop = chatStreamEl.scrollHeight;
+            }
+            hideScrollDownBtn();
+        }
+        if (chatStreamEl) {
+            chatStreamEl.addEventListener('scroll', () => {
+                if (marinaIsNearBottom()) hideScrollDownBtn();
+                else showScrollDownBtn(false);
+            }, { passive: true });
+        }
+        function autoGrowChatInput() {
+            if (!chatInputEl) return;
+            chatInputEl.style.height = 'auto';
+            chatInputEl.style.height = Math.min(chatInputEl.scrollHeight, 120) + 'px';
+        }
+        if (chatInputEl) {
+            chatInputEl.addEventListener('input', autoGrowChatInput);
+            chatInputEl.addEventListener('focus', () => {
+                setTimeout(() => { if (marinaIsNearBottom()) scrollChatToBottom(false); }, 350);
+            });
+            autoGrowChatInput();
+        }
+        function syncAppHeightToViewport() {
+            const vv = window.visualViewport;
+            const h = vv ? vv.height : window.innerHeight;
+            if (h > 0) document.documentElement.style.setProperty('--app-h', h + 'px');
+        }
+        if (window.visualViewport) {
+            window.visualViewport.addEventListener('resize', syncAppHeightToViewport);
+        }
+        window.addEventListener('resize', syncAppHeightToViewport);
+        window.addEventListener('orientationchange', () => setTimeout(syncAppHeightToViewport, 120));
+        syncAppHeightToViewport();
+
         document.getElementById('chatMessageInput').addEventListener('keydown', (e) => {
-            if (e.key === 'Enter') { e.preventDefault(); sendServiceMessage(false); }
+            if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendServiceMessage(false); }
         });
         document.getElementById('input86Text').addEventListener('keydown', (e) => {
             if (e.key === 'Enter') { e.preventDefault(); confirmNew86Item(); }
