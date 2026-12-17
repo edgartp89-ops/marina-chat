@@ -1680,6 +1680,47 @@
             .scroll-down-btn { width: 40px; height: 40px; right: 12px; bottom: 118px; font-size: 1rem; }
             .scroll-down-badge { min-width: 18px; height: 18px; font-size: 0.58rem; top: -4px; left: -4px; }
         }
+        /* =================================================================
+           MENSAJES COMPACTOS EN MÓVIL (<= 768px) — petición de Ed del
+           17/12/2026 con captura: el texto de los mensajes se veía enorme
+           (~20px en su teléfono) y cada tarjeta ocupaba media pantalla;
+           solo cabía un mensaje y medio. Medidas tipo WhatsApp: cuerpo
+           15px/1.35, metadatos ~12px, etiquetas 10px, tarjeta compacta y
+           botones de acción de 36px. El compositor NO se toca (sigue a
+           16px para que el móvil no haga zoom al escribir) y el
+           escritorio tampoco: todo vive en esta media query, la última
+           de la cascada a propósito.
+           ================================================================= */
+        @media (max-width: 768px) {
+            /* Flujo más denso: menos aire entre mensajes. */
+            .chat-stream-inner { gap: 9px; }
+            .date-divider { margin: 2px 0; }
+            .date-divider span { font-size: 10px; padding: 3px 12px; letter-spacing: 1px; }
+
+            .msg-bubble-row { gap: 8px; }
+            .msg-avatar { width: 32px; height: 32px; flex: 0 0 32px; border-radius: 10px; }
+
+            /* Nombre, departamento y hora: ~12px, sin fila alta. */
+            .msg-meta { font-size: 12px; margin-bottom: 3px; padding: 0 2px; gap: 6px; }
+            .msg-author-name { font-size: 12px; }
+            .msg-time { font-size: 11px; }
+            .msg-dept-pill { font-size: 10px; padding: 1px 7px; letter-spacing: 0.4px; }
+
+            /* Cuerpo del mensaje: 15px con interlineado 1.35. */
+            .msg-card { font-size: 15px; line-height: 1.35; padding: 10px 12px; border-radius: 14px; }
+
+            /* Etiquetas dentro de la tarjeta: 10-11px, padding pequeño. */
+            .urgent-inline-pill { font-size: 10px; padding: 2px 6px; margin-right: 5px; letter-spacing: 0.4px; border-radius: 5px; }
+            .target-pill { font-size: 10px; padding: 2px 7px; margin-right: 5px; letter-spacing: 0.4px; }
+            .table-badge-highlight { font-size: 11px; padding: 2px 7px; margin-right: 5px; }
+
+            /* Pie de la tarjeta: botones Oído / Saliendo / 3 min a 36px
+               y 13px de texto (táctil razonable sin comerse la tarjeta). */
+            .msg-footer-row { margin-top: 7px; gap: 6px; }
+            .bubble-quick-replies { gap: 6px; }
+            .bqr-btn { min-height: 36px; padding: 7px 12px; font-size: 13px; }
+            .ack-check-badge { font-size: 11px; padding: 3px 9px; }
+        }
     </style>
 </head>
 <body>
